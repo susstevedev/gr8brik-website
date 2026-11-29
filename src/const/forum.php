@@ -3,6 +3,7 @@ require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/profile.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/notifications.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . "/const/utils/time.php";
+require_once $_SERVER['DOCUMENT_ROOT'] . "/const/toMarkdown.php";
 
 $page_limit = 10;
 
@@ -168,6 +169,56 @@ function getreplies($post_id, $page) {
         'blocked' => $blocked,
         'rows' => $rows,
     ];
+}
+
+function createtopic($title, $post) {
+	global $id, $conn, $user_conn;
+	$Response = new stdClass();
+
+	if (loggedin()) {
+		$title = $_POST['title'] ?? '';
+		$post = Formatter::prepare($_POST['description'] ?? '');
+		$date = date("Y-m-d H:i:s");
+		$now = time();
+		$category = 'general';
+
+        if (!empty($post) && !empty($title)) {
+            $conn = Database::get(DB_NAME3);
+			$conn2 = Database::get(DB_NAME);
+
+            $stmt = $conn->prepare("INSERT INTO messages (userid, title, last_active_time, status, content, timestamp) VALUES (?, ?, ?, ?, ?, ?)");
+
+            if ($stmt) {
+                $stmt->bind_param("isisss", $id, $title, $now, $category, $post, $date);
+                if ($stmt->execute()) {
+                    $Response->topicId = $conn->insert_id;
+
+					$notifications = new Notifications($conn2);
+					$notifications->subscribe($id, 'forum_reply', $Response->topicId);
+
+					$Response->success = true;
+					$Response->message = "Topic Posted";
+					$Response->url = "/topic/" . $Response->topicId;
+
+					return $Response;
+                } else {
+                    $msg = $stmt->error;
+                }
+                $stmt->close();
+            } else {
+                $msg = $conn->error;
+            }
+            $conn->close();
+        } else {
+            $msg = "Post body or title is empty.";
+        }
+    } else {
+        $msg = "Please login to post.";
+    }
+	
+	$Response->success = false;
+	$Response->message = $msg;
+	return $Response;
 }
 
 function getreplycount($post_id) {

@@ -1,87 +1,61 @@
 <?php
-require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
+	require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/mysql.php';
+	require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
+
+    $pageTitle = "Community forums";
+	$pageDesc = "Talk on the Gr8Brik community forums";
+	$pageCanonical = '/com/index';
+	$pageScripts = ['/lib/forum.js'];
+
+	require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';
+	include '../navbar.php';
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <title>Community</title>
-    <?php include '../header.php' ?>
-</head>
 
-<body class="w3-light-blue w3-container">
-    <?php include '../navbar.php' ?>
-
-        <div class="w3-center">
+    <div class="w3-center">
+		<a href="post">
+			<button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo">Create a Topic</button>
+		</a><br /><br />
 		
-			<a href="post">
-                <button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo">Create a Topic</button>
-            </a><br /><br />
-			
-            <input value="<?php if (isset($_GET['q'])) { echo $_GET['q']; } ?>" type="text" id="search-input-2 w3-input w3-border w3-border-grey" placeholder="search for...">
-            <button id="search-button-2" class="w3-btn w3-blue w3-hover-opacity w3-padding-small w3-round-small w3-border w3-border-indigo"><i class="fa fa-search" aria-hidden="true"></i></button>
+		<input value="<?php if (isset($_GET['q'])) { echo $_GET['q']; } ?>" type="text" id="forumSearchInp" class="w3-padding w3-border w3-border-grey" placeholder="search for...">
+		<button id="forumSearchBtn" class="w3-btn w3-blue w3-hover-opacity w3-padding-small w3-round-small w3-border w3-border-indigo"><i class="fa fa-search" aria-hidden="true"></i></button>
 
-            <?php
-			    $conn = Database::get(DB_NAME3);
-                $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-                $limit = 8;
-                $offset = ($page - 1) * $limit;
+		<?php
+			$conn = Database::get(DB_NAME3);
+			$page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+			$limit = 8;
+			$offset = ($page - 1) * $limit;
 
-                if($page - 1 < 1) { 
-                    $pDown = 1; 
-                } else { 
-                    $pDown = $page - 1; 
-                }
-                $pUp = $page + 1;
+			if($page - 1 < 1) { 
+				$pDown = 1; 
+			} else { 
+				$pDown = $page - 1; 
+			}
+			$pUp = $page + 1;
 
-                $count_result = $conn->query("SELECT COUNT(*) as post_count FROM messages WHERE (parent IS NULL OR parent = 0) AND deleted_at IS NULL");
-                $post_count = $count_result->fetch_assoc()['post_count'];
-                $reply_count_result = $conn->query("SELECT COUNT(*) as post_count FROM messages WHERE (parent IS NOT NULL OR parent != 0) AND deleted_at IS NULL");
+			$count_result = $conn->query("SELECT COUNT(*) as post_count FROM messages WHERE (parent IS NULL OR parent = 0) AND deleted_at IS NULL");
+			$post_count = $count_result->fetch_assoc()['post_count'];
+			$reply_count_result = $conn->query("SELECT COUNT(*) as post_count FROM messages WHERE (parent IS NOT NULL OR parent != 0) AND deleted_at IS NULL");
 
-                $stats = array(
-                    'post_count' => $post_count,
-                    'reply_count' => $reply_count_result->fetch_assoc()['post_count'],
-                    'total_pages' => ceil($post_count / $limit)
-                );
-            ?>
+			$stats = array(
+				'post_count' => $post_count,
+				'reply_count' => $reply_count_result->fetch_assoc()['post_count'],
+				'total_pages' => ceil($post_count / $limit)
+			);
+		?>
 
-            <ul>
-                <?php
-                    echo "<li>" . $stats['post_count'] . " posts</li>";
-                    echo "<li>" . $stats['reply_count'] . " replies</li>";
-                    echo "<li>" . $stats['total_pages'] . " total pages</li>";
-                    echo "<li>On page " . $page . "</li>";
-                ?>
-            </ul>
-            
-            <a href="?page=<?php echo $pDown ?>"><button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo">Back</button></a>
-            <a href="?page=<?php echo $pUp ?>"><button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo">Foward</button></a><hr />
+		<ul>
+			<?php
+				echo "<li>" . $stats['post_count'] . " posts</li>";
+				echo "<li>" . $stats['reply_count'] . " replies</li>";
+				echo "<li>" . $stats['total_pages'] . " total pages</li>";
+				echo "<li>On page " . $page . "</li>";
+			?>
+		</ul>
+		
+		<a href="?page=<?php echo $pDown ?>"><button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo">Back</button></a>
+		<a href="?page=<?php echo $pUp ?>"><button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo">Foward</button></a><hr />
 
-            <script>
-            $(document).ready(function() {
-                function loadSearch() {
-                    var searchTerm = $('#search-input-2').val();
-                        $.ajax({
-                            url: '/com/search.php',
-                            type: 'GET',
-                            data: { q: searchTerm },
-                            success: function(response) {
-                                window.location.href = "/com/search?q=" + encodeURIComponent(searchTerm);
-                            }
-                        });
-                }
-
-                $('#search-input-2').on('keyup', function(e) {
-                    if (e.keyCode === 13) {
-                        loadSearch();
-                    }
-                })
-                $('#search-button-2').on('click', function() {
-                    loadSearch();
-                });
-            });
-            </script>
-
-            <br /><table class="gr8-theme w3-table w3-card-2 w3-light-grey" style="color:black;">
+        <br /><table class="gr8-theme w3-table w3-card-2 w3-light-grey" style="color:black;">
             <thead>
                 <tr>
                     <th>Title</th>
@@ -209,13 +183,9 @@ require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
                 }
 
             ?>
-            </tbody></table><br />
+        </tbody></table><br />
     <br />
     <br />
 
     </div>
-        
-    <?php include '../linkbar.php' ?>
-
-</body>
-</html>
+<?php require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/linkbar.php';?>

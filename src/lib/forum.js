@@ -114,6 +114,33 @@
 					}
 				});
 			});
+			
+			$(document).on('click', '#create-topic', function(event) {
+				event.preventDefault();
+				var title = $('input[name="title"]').val().trim();
+				var textbody = $('textarea[name="description"]').val().trim();
+
+				$.ajax({
+					url: '',
+					type: 'POST',
+					data: {
+						createTopic: true,
+						title: title,
+						description: textbody,
+					},
+					dataType: 'json',
+					success: function(response) {
+						if(response.success && response.topic) {
+							window.location.href = response.topic.url;
+						} else if(response.message) {
+							alert(response.message);
+						}
+					},
+					error: function(xhr, text, error) {
+						alert(error);
+					}
+				});
+			});
 
 			$(document).on("click", "#attach-image", function (event) {
 				event.preventDefault();
@@ -166,6 +193,33 @@
 						alert("An error occured while uploading the image");
 					}
 				});
+			});
+
+			function loadSearch() {
+				var searchTerm = $('#forumSearchInp').val();
+
+				if(!searchTerm) {
+					return;
+				}
+
+				$.ajax({
+					url: '/com/search.php',
+					type: 'GET',
+					data: { q: searchTerm },
+					success: function(response) {
+						window.location.href = "/com/search?q=" + encodeURIComponent(searchTerm);
+					}
+				});
+			}
+
+			$('#forumSearchInp').on('keyup', function(e) {
+				if (e.keyCode === 13) {
+					loadSearch();
+				}
+			});
+
+			$('#forumSearchBtn').on('click', function() {
+				loadSearch();
 			});
 
 			/*$(document).on("click", ".gr8-comment-attachment", function (event) {

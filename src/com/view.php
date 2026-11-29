@@ -17,7 +17,7 @@ $post_id = htmlspecialchars($_GET['id']);
 $post_row = gettopic($conn, $post_id);
 
 if(isset($post_row['success']) && $post_row['success'] === true) {
-	$title = $post_row['title'] ?? 'untitled';
+	$title = $post_row['title'] ?? 'Unnamed Topic';
 	$userid = $post_row['user']['id'] ?? 0;
 	$username = $post_row['user']['name'] ?? '[deleted]';
 	$date = $post_row['date'] ?? 0;
@@ -210,13 +210,13 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 	}
 }
 
-	$pageTitle = $title;
+	$pageTitle = $title ?? 'Community forums';
 	$pageDesc = 'Talk on the Gr8Brik community forums';
 	$pageCanonical = appSpace->__urls->app . '/topic/' . ($post_id ?? null);
+	$pageScripts = ['/lib/forum.js'];
+
 	require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';
 ?>
-
-		<script type="text/javascript" src="/lib/forum.js"></script>
 
 <?php
     include $_SERVER['DOCUMENT_ROOT'] . '/navbar.php';
