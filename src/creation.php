@@ -338,7 +338,7 @@
         </figure>
 
         <div class="w3-container w3-margin">
-            <?php if ($loggedin && isset($current_user) && $current_user->verify_token === null) { ?>
+            <?php if ($data['comments_enabled'] && $loggedin && isset($current_user) && $current_user->verify_token === null) { ?>
                 <div id="comment-view-toggle" class="w3-col s12 w3-margin-bottom w3-bar">
                     <button class="edit w3-bar-item w3-btn w3-white w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-grey">Edit</button>
                     <button class="preview w3-bar-item w3-btn w3-white w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-grey">Preview</button>
@@ -391,6 +391,11 @@
                 <div class="gr8-theme w3-card-2 w3-light-grey w3-border w3-padding" style="width:65%">
                     <b>Verify your account to comment</b>
                     <p>An email was sent to your inbox. If you did not receive an email, contact us.</p>
+                </div><br />
+            <?php } else if(!$data['comments_enabled'] && $loggedin) { ?>
+                <div class="gr8-theme w3-card-2 w3-light-grey w3-border w3-padding" style="width:65%">
+                    <b>Comments disabled</b>
+                    <p>The commenting feature on this Creation is disabled.</p>
                 </div><br />
             <?php } else { ?>
                 <div>
@@ -464,110 +469,113 @@
                             }
                         ?>
 
-                        <div class="w3-col comment-profile-picture">
-							<img class="w3-bar-item w3-round w3-card-2 w3-grey" loading="lazy" width="50" height="50" src="<?php echo $comment['user']['picture'] ?? '/img/no_image.png' ?>">
-                        </div>
+                        <?php if($comment['success'] === true) : ?>
+                            <div class="w3-col comment-profile-picture">
+                                <img class="w3-bar-item w3-round w3-card-2 w3-grey" loading="lazy" width="50" height="50" src="<?php echo $comment['user']['picture'] ?? '/img/no_image.png' ?>">
+                            </div>
 
-                        <div data-testid="gr8-comment-divider" class="comment-divider w3-hide-small w3-col">
-                            <i class="w3-large w3-text-white fa fa-play fa-rotate-180"></i>
-                        </div>
+                            <div data-testid="gr8-comment-divider" class="comment-divider w3-hide-small w3-col">
+                                <i class="w3-large w3-text-white fa fa-play fa-rotate-180"></i>
+                            </div>
 
-                        <div class="comment-body w3-col" style="width: <?php echo max(40, 60 - ($depth * 2)); ?>%;">
-                            <article class="<?php echo $comment['votes'] >= 100 ? 'w3-orange' : 'gr8-theme w3-light-grey' ?> w3-card-2 w3-padding-small w3-round w3-border w3-border-grey">
-                                <header class="w3-padding-bottom">
-                                    <b class="<?php echo $comment['user']['admin'] ? 'w3-text-red' : null ?>">
-                                        <?php if (!$comment['user']['removed']) { ?>
-                                            <a href="/@<?php echo urlencode($comment['user']['name']) ?>" class="user-mention" data-username="<?php echo $comment['user']['name'] ?>">
-                                        <?php } ?>
-                                        <?php echo $comment['user']['name'] ?>
-                                        <?php echo $comment['user']['verified'] ? "<i class='fa fa-check-circle w3-text-blue' title='This user has been verified as offical & trusted' aria-hidden='true'></i>" : null ?>
-                                        <?php if (!$comment['user']['removed']) { ?>
-                                            </a>
-                                        <?php } ?>
-                                    </b>
+                            <div class="comment-body w3-col" style="width: <?php echo max(40, 60 - ($depth * 2)); ?>%;">
+                                <article class="<?php echo $comment['votes'] >= 100 ? 'w3-orange' : 'gr8-theme w3-light-grey' ?> w3-card-2 w3-padding-small w3-round w3-border w3-border-grey">
+                                    <header class="w3-padding-bottom">
+                                        <b class="<?php echo $comment['user']['admin'] ? 'w3-text-red' : null ?>">
+                                            <?php if (!$comment['user']['removed']) { ?>
+                                                <a href="/@<?php echo urlencode($comment['user']['name']) ?>" class="user-mention" data-username="<?php echo $comment['user']['name'] ?>">
+                                            <?php } ?>
+                                            <?php echo $comment['user']['name'] ?>
+                                            <?php echo $comment['user']['verified'] ? "<i class='fa fa-check-circle w3-text-blue' title='This user has been verified as offical & trusted' aria-hidden='true'></i>" : null ?>
+                                            <?php echo $comment['user']['private'] ? "<i class='fa fa-lock w3-text-yellow' title='This user\'s profile has been privated. You can only view public contibutions if you follow them.' aria-hidden='true'></i>" : null ?>
+                                            <?php if (!$comment['user']['removed']) { ?>
+                                                </a>
+                                            <?php } ?>
+                                        </b>
 
-                                    <span class="w3-mobile w3-right">
-                                        <?php echo ($comment['user']['is_op'] ?? false) ? '<b class="is-op" title="Original Poster">OP</b> - ' : '' ?>
-                                        <time class="date" title="<?php echo $comment['date'] ?>" datetime="<?php echo $comment['date'] ?>"><?php echo $comment['date'] ?></time>
-                                        <time class="edited-at" title="<?php echo $comment['edited_at'] ?>" datetime="<?php echo $comment['edited_at'] ?>"><?php echo !empty($comment['edited_at']) ? '(edited)' : null ?></time> -
-                                        <span class="votes"><span class="count"><?php echo $comment['votes'] ?></span> favorites</span>
-                                    </span>
-                                </header>
+                                        <span class="w3-mobile w3-right">
+                                            <?php echo ($comment['user']['is_op'] ?? false) ? '<b class="is-op" title="Original Poster">OP</b> - ' : '' ?>
+                                            <time class="date" title="<?php echo $comment['date'] ?>" datetime="<?php echo $comment['date'] ?>"><?php echo $comment['date'] ?></time>
+                                            <time class="edited-at" title="<?php echo $comment['edited_at'] ?>" datetime="<?php echo $comment['edited_at'] ?>"><?php echo !empty($comment['edited_at']) ? '(edited)' : null ?></time> -
+                                            <span class="votes"><span class="count"><?php echo $comment['votes'] ?></span> favorites</span>
+                                        </span>
+                                    </header>
 
-                                <?php if(!empty($comment['is_hidden'])) { ?>
-                                    <p class="comment-error w3-text-grey"><i>This comment has been removed</i></p>
-                                <?php } ?>
-
-                                <div class="text">
-                                    <?php echo $comment['comment_md'] ?? '[deleted]' ?>
-                                </div>
-
-                                <?php if ($loggedin && $comment['actions']['edit']) { ?>
-                                    <form class="edit w3-hide">
-                                        <textarea class="edit-textarea"><?php echo $comment['comment_og'] ?></textarea><br />
-                                        <button class="save-btn w3-btn w3-blue w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-indigo">Save</button>
-                                        <button class="cancel-btn w3-btn w3-white w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-grey">Cancel</button>
-                                    </form>
-                                <?php } ?>
-
-                                <?php if($loggedin) { ?>
-                                    <?php if ($comment['voted'] === false) { ?>
-                                        <div class="tooltip">
-                                            <span class="w3-blue tooltiptext">Favorite Comment</span>
-                                            <button <?php echo !$comment['actions']['fav'] ? 'disabled' : null ?> data-id="<?php echo $comment['id'] ?>" class="upvote-btn fa fa-star-o w3-btn w3-yellow w3-hover-opacity w3-round w3-padding-small"></button>
-                                        </div>
-                                    <?php } elseif ($comment['voted'] === true) { ?>
-                                        <div class="tooltip">
-                                            <span class="w3-blue tooltiptext">Unfavorite Comment</span>
-                                            <button <?php echo !$comment['actions']['fav'] ? 'disabled' : null ?> data-id="<?php echo $comment['id'] ?>" class="downvote-btn fa fa-star w3-btn w3-pink w3-hover-opacity w3-round w3-padding-small"></button>
-                                        </div>
+                                    <?php if(!empty($comment['is_hidden'])) { ?>
+                                        <p class="comment-error w3-text-grey"><i>This comment has been removed</i></p>
                                     <?php } ?>
 
-                                    <div class="w3-right">
-                                        <span id="user-conversation-wrapper">
-                                            <?php
-                                                foreach($comment['conversation_subbed'] as $subbed) {
-                                                    ?>
-                                                    <span class="tooltip avatar">
-                                                        <span class="w3-blue tooltiptext"><?php echo $subbed['username'] ?></span>
-                                                        <a href="/@<?php echo urlencode($subbed['username']) ?>"><img src="<?php echo $subbed['picture'] ?>" class="w3-circle w3-grey" width="25px" height="25px" alt="User Avatar" /></a>
-                                                    </span>
-                                                    <?php
-                                                }
-                                            ?>
-                                        </span>
-
-										<?php if($comment['actions']['reply']) { ?>
-											<div class="tooltip">
-												<span class="w3-blue tooltiptext">Reply to this comment</span>
-												<button <?php echo $comment['user']['removed'] ? 'disabled' : null ?> data-id="<?php echo $comment['id'] ?>" class="reply-btn fa fa-reply w3-btn w3-blue w3-hover-opacity w3-round w3-padding-small"></button>
-											</div>
-										<?php } ?>
-
-                                        <?php if($comment['actions']['edit']) { ?>
-                                            <div class="tooltip">
-                                                <span class="w3-blue tooltiptext">Edit this comment</span>
-                                                <button data-id="<?php echo $comment['id'] ?>" class="edit-btn fa fa-pencil w3-btn w3-blue w3-hover-opacity w3-round w3-padding-small"></button>
-                                            </div>
-                                        <?php } ?>
-
-                                        <?php if($comment['actions']['report']) { ?>
-                                            <div class="tooltip" id="data-report-comment">
-                                                <span class="w3-blue tooltiptext">Report this comment to moderators</span>
-                                                <button data-id="<?php echo $comment['id'] ?>" id="report-comment-button" name="flag-comment" class="fa fa-flag w3-btn w3-red w3-hover-opacity w3-padding-small w3-round"></button>
-                                            </div>
-                                        <?php } ?>
-
-                                        <?php if($comment['actions']['remove']) { ?>
-                                            <div class="tooltip" id="data-delete-comment">
-                                                <span class="w3-blue tooltiptext"><?php echo ($comment['is_hidden'] ?? false) ? 'Restore' : 'Remove'; ?> this comment</span>
-                                                <button data-id="<?php echo $comment['id'] ?>" id="delete-comment-button" name="delete-comment" class="fa fa-trash w3-btn w3-red w3-hover-opacity w3-padding-small w3-round"></button>
-                                            </div>
-                                        <?php } ?>
+                                    <div class="text">
+                                        <?php echo $comment['comment_md'] ?? '[deleted]' ?>
                                     </div>
-                                <?php } ?>
-                            </article>
-                        </div>
+
+                                    <?php if ($loggedin && $comment['actions']['edit']) { ?>
+                                        <form class="edit w3-hide">
+                                            <textarea class="edit-textarea"><?php echo $comment['comment_og'] ?></textarea><br />
+                                            <button class="save-btn w3-btn w3-blue w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-indigo">Save</button>
+                                            <button class="cancel-btn w3-btn w3-white w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-grey">Cancel</button>
+                                        </form>
+                                    <?php } ?>
+
+                                    <?php if($loggedin) { ?>
+                                        <?php if ($comment['voted'] === false) { ?>
+                                            <div class="tooltip">
+                                                <span class="w3-blue tooltiptext">Favorite Comment</span>
+                                                <button <?php echo !$comment['actions']['fav'] ? 'disabled' : null ?> data-id="<?php echo $comment['id'] ?>" class="upvote-btn fa fa-star-o w3-btn w3-yellow w3-hover-opacity w3-round w3-padding-small"></button>
+                                            </div>
+                                        <?php } elseif ($comment['voted'] === true) { ?>
+                                            <div class="tooltip">
+                                                <span class="w3-blue tooltiptext">Unfavorite Comment</span>
+                                                <button <?php echo !$comment['actions']['fav'] ? 'disabled' : null ?> data-id="<?php echo $comment['id'] ?>" class="downvote-btn fa fa-star w3-btn w3-pink w3-hover-opacity w3-round w3-padding-small"></button>
+                                            </div>
+                                        <?php } ?>
+
+                                        <div class="w3-right">
+                                            <span id="user-conversation-wrapper">
+                                                <?php
+                                                    foreach($comment['conversation_subbed'] as $subbed) {
+                                                        ?>
+                                                        <span class="tooltip avatar">
+                                                            <span class="w3-blue tooltiptext"><?php echo $subbed['username'] ?></span>
+                                                            <a href="/@<?php echo urlencode($subbed['username']) ?>"><img src="<?php echo $subbed['picture'] ?>" class="w3-circle w3-grey" width="25px" height="25px" alt="User Avatar" /></a>
+                                                        </span>
+                                                        <?php
+                                                    }
+                                                ?>
+                                            </span>
+
+                                            <?php if($comment['actions']['reply']) { ?>
+                                                <div class="tooltip">
+                                                    <span class="w3-blue tooltiptext">Reply to this comment</span>
+                                                    <button <?php echo $comment['user']['removed'] ? 'disabled' : null ?> data-id="<?php echo $comment['id'] ?>" class="reply-btn fa fa-reply w3-btn w3-blue w3-hover-opacity w3-round w3-padding-small"></button>
+                                                </div>
+                                            <?php } ?>
+
+                                            <?php if($comment['actions']['edit']) { ?>
+                                                <div class="tooltip">
+                                                    <span class="w3-blue tooltiptext">Edit this comment</span>
+                                                    <button data-id="<?php echo $comment['id'] ?>" class="edit-btn fa fa-pencil w3-btn w3-blue w3-hover-opacity w3-round w3-padding-small"></button>
+                                                </div>
+                                            <?php } ?>
+
+                                            <?php if($comment['actions']['report']) { ?>
+                                                <div class="tooltip" id="data-report-comment">
+                                                    <span class="w3-blue tooltiptext">Report this comment to moderators</span>
+                                                    <button data-id="<?php echo $comment['id'] ?>" id="report-comment-button" name="flag-comment" class="fa fa-flag w3-btn w3-red w3-hover-opacity w3-padding-small w3-round"></button>
+                                                </div>
+                                            <?php } ?>
+
+                                            <?php if($comment['actions']['remove']) { ?>
+                                                <div class="tooltip" id="data-delete-comment">
+                                                    <span class="w3-blue tooltiptext"><?php echo ($comment['is_hidden'] ?? false) ? 'Restore' : 'Remove'; ?> this comment</span>
+                                                    <button data-id="<?php echo $comment['id'] ?>" id="delete-comment-button" name="delete-comment" class="fa fa-trash w3-btn w3-red w3-hover-opacity w3-padding-small w3-round"></button>
+                                                </div>
+                                            <?php } ?>
+                                        </div>
+                                    <?php } ?>
+                                </article>
+                            </div>
+                        <?php endif; ?>
                     </div>
 
                     <?php

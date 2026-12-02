@@ -93,10 +93,23 @@ if (isset($_GET['feature_v3'])) {
             'oldest' => ['sql' => 'ORDER BY date ASC', 'label' => 'Oldest'],
             'newest' => ['sql' => 'ORDER BY date DESC', 'label' => 'Newest'],
         ];
+
+        $query_back = ["p" => $page - 1];
+        $query_forward = ["p" => $page + 1];
+
+        if(isset($_GET['q'])) {
+            $query_back['q'] = $_GET['q'];
+            $query_forward['q'] = $_GET['q'];
+        }
+
+        if(isset($_GET['sort'])) {
+            $query_back['sort'] = $_GET['sort'];
+            $query_forward['sort'] = $_GET['sort'];
+        }
     ?>
 
-    <a href="?p=<?= $page - 1 ?>&sort=<?= $sorting ?>&q=<?= $searching ?>"><button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo">Back</button></a>&nbsp;
-    <a href="?p=<?= $page + 1 ?>&sort=<?= $sorting ?>&q=<?= $searching ?>"><button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo">Forward</button></a>
+    <a href="?<?= http_build_query($query_back) ?>"><button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo">Back</button></a>&nbsp;
+    <a href="?<?= http_build_query($query_forward) ?>"><button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo">Forward</button></a>
 
     <div class="w3-right" id="sorting-options" style="display: flex; align-items: center; gap: 15px;">
         <form id="list-search-cre" name="list-search-cre" class="w3-white" method="get" action="" style="display: inline-flex; align-items: center; border: 1px solid #ccc;">
@@ -138,33 +151,27 @@ if (isset($_GET['feature_v3'])) {
     <div class="w3-row-padding" id="main-creations-grid">
         <?php
         $is_search = false;
-        $sql = $sort_options['all']['sql'];
         $sql_begin = "SELECT
                     m.id, m.name, m.screenshot, m.date, m.views, m.replies, m.likes, m.size, u.username, u.email, u.id AS userid, u.admin AS useradmin, p.picture_small AS profile_picture
                     FROM " . DB_NAME2 . ".model m
                     LEFT JOIN " . DB_NAME . ".users u
                     ON u.id = m.user
                     LEFT JOIN " . DB_NAME . ".user_profiles p
-                    ON p.userid = m.user";
+                    ON p.userid = m.user
+                    WHERE m.visibility = 'public'";
+
+        $sql = "{$sql_begin} {$sort_options['all']['sql']}";
 
         if (loggedin() && isset($current_user)) {
             $id = $current_user->id ?? 0;
 
-            $stmt = $conn->prepare('SELECT profileid FROM follow WHERE userid = ? LIMIT 300');
+            $stmt = $conn->prepare('SELECT 1 FROM follow WHERE userid = ?');
             $stmt->bind_param('i', $id);
             $stmt->execute();
-            $result = $stmt->get_result();
+            $has_follows = $stmt->get_result()->fetch_assoc();
 
-            $followed_users = [];
-
-            if ($result->num_rows != 0) {
-                while ($row = $result->fetch_assoc()) {
-                    $followed_users[] = $row['profileid'];
-                }
-
-
-                $imploded_users = implode(',', $followed_users);
-                $sql = "{$sql_begin} WHERE user IN ({$imploded_users}) ORDER BY date DESC LIMIT 12 OFFSET {$offset}";
+            if ($has_follows) {
+                $sql = "{$sql_begin} AND m.user IN (SELECT profileid FROM follow WHERE userid = {$id}) ORDER BY m.date DESC LIMIT 12 OFFSET {$offset}";
 
                 if ((isset($_GET['sort']) && $_GET['sort'] === "follow") || (empty($_GET['sort']) && empty($_GET['q']))) {
                     echo '<div class="w3-col s12 w3-margin-bottom"><p class="w3-panel w3-light-grey w3-padding w3-round">You can get a better feed by following more people. <a href="/users">Find people to follow</a>.</p></div>';
@@ -183,7 +190,7 @@ if (isset($_GET['feature_v3'])) {
             $query = trim($_GET['q']);
             $search = "%" . $conn2->real_escape_string(htmlspecialchars($query)) . "%";
 
-            $stmt = $conn2->prepare("{$sql_begin} WHERE (name LIKE ? OR description LIKE ?) LIMIT 12 OFFSET {$offset}");
+            $stmt = $conn2->prepare("{$sql_begin} AND (name LIKE ? OR description LIKE ?) LIMIT 12 OFFSET {$offset}");
             $stmt->bind_param('ss', $search, $search);
             $stmt->execute();
             $result2 = $stmt->get_result();
@@ -222,7 +229,7 @@ if (isset($_GET['feature_v3'])) {
                     $sort = $sort_options[$_GET['sort']]['label'];
                     $sort_sql = $sort_options[$_GET['sort']]['sql'];
 
-                    $sql = "{$sql_begin} WHERE m.removed = 0 AND m.visibility = 'public' {$sort_sql} LIMIT 12 OFFSET {$offset}";
+                    $sql = "{$sql_begin} AND m.removed = 0 {$sort_sql} LIMIT 12 OFFSET {$offset}";
 
                     echo '<div class="w3-col s12"><p>Sorting by <b>' . $sort . '</b></p></div>';
                 }

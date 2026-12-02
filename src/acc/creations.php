@@ -90,6 +90,7 @@ if(isset($_GET['get_creation']) && isset($_GET['id'])) {
             'visibility' => $row['visibility'],
             'legacy' => (bool)$row['legacy'],
             'can_edit' => (bool)$row['can_edit'],
+            'comments_enabled' => (bool)$row['replies_enabled'],
         ];
     }
 
@@ -119,13 +120,14 @@ if (isset($_POST['edit']) && isset($_POST['id'])) {
     $about = $_POST['description'];
     $visibility = $_POST['visibility'];
     $editior = filter_var($_POST['can_edit'], FILTER_VALIDATE_BOOLEAN);
+    $replies_enabled = filter_var($_POST['comments_enabled'], FILTER_VALIDATE_BOOLEAN);
 
     if((bool)$data['legacy'] === true) {
         $name = $data['name'];
     }
 
-    $stmt = $conn2->prepare("UPDATE model SET name = ?, description = ?, visibility = ?, can_edit = ? WHERE id = ? AND user = ? AND removed = 0");
-    $stmt->bind_param("sssiii", $name, $about, $visibility, $editior, $model_id, $current_user->id);
+    $stmt = $conn2->prepare("UPDATE model SET name = ?, description = ?, visibility = ?, can_edit = ?, replies_enabled = ? WHERE id = ? AND user = ? AND removed = 0");
+    $stmt->bind_param("sssiiii", $name, $about, $visibility, $editior, $replies_enabled, $model_id, $current_user->id);
     $result = $stmt->execute();
 
     if ($result) {
@@ -316,6 +318,7 @@ if (isset($_POST['delete']) && isset($_POST['id'])) {
                             $clone.find("#modeler-open").attr('href', res.modeler_url);
                             $clone.find("#viewer-open").attr('href', res.viewer_url);
                             $clone.find('#can_edit').prop('checked', res.can_edit);
+                            $clone.find('#comments_enabled').prop('checked', res.comments_enabled);
 
                             if(res.legacy === true) {
                                 $clone.find("#legacy-warning").removeClass('w3-hide');
@@ -341,6 +344,7 @@ if (isset($_POST['delete']) && isset($_POST['id'])) {
                                     description: $("#edit-creation-form #about").val(),
                                     visibility: $("#edit-creation-form #visibility").val(),
                                     can_edit: $('#edit-creation-form #can_edit').is(':checked'),
+                                    comments_enabled: $('#edit-creation-form #comments_enabled').is(':checked'),
                                 };
 
                                 $.ajax({
@@ -371,27 +375,29 @@ if (isset($_POST['delete']) && isset($_POST['id'])) {
                             $("#edit-creation-form #edit-delete").on("click", function(e) {
                                 e.preventDefault();
 
-                                $.ajax({
-                                    type: "POST",
-                                    data: { id: id, csrf_token: window.csrf_token, delete: true },
-                                    dataType: "json",
-                                    success: function(response) {
-                                        if (response.success) {
-                                            alert(response.success);
-                                            $(".editingbox").remove();
-                                            $('#creationstab').children().not('template').remove();
-                                            window.getCreations(1);
-                                        } else if(response.error) {
-                                            console.error(response.error);
-                                            $(".editingbox").remove();
-                                            $(`<h4 class='message w3-red w3-card-2 w3-padding w3-round'>${response.error}</h4>`).insertBefore(elm);
-                                            $("html, body").animate({ scrollTop: 0 }, "slow");
+                                if(confirm('Are you sure you want to permanetly delete this Creation? This CANNOT BE UNDONE! EVERYTHING ASSOCIATED WITH IT WILL BE HARD DELETED! Like, forever. I\'ve considered moving it to a soft delete system multiple times.')) {
+                                    $.ajax({
+                                        type: "POST",
+                                        data: { id: id, csrf_token: window.csrf_token, delete: true },
+                                        dataType: "json",
+                                        success: function(response) {
+                                            if (response.success) {
+                                                alert(response.success);
+                                                $(".editingbox").remove();
+                                                $('#creationstab').children().not('template').remove();
+                                                window.getCreations(1);
+                                            } else if(response.error) {
+                                                console.error(response.error);
+                                                $(".editingbox").remove();
+                                                $(`<h4 class='message w3-red w3-card-2 w3-padding w3-round'>${response.error}</h4>`).insertBefore(elm);
+                                                $("html, body").animate({ scrollTop: 0 }, "slow");
+                                            }
+                                        },
+                                        error: function() {
+                                            alert("An error occurred. Please try again later.");
                                         }
-                                    },
-                                    error: function() {
-                                        alert("An error occurred. Please try again later.");
-                                    }
-                                });
+                                    });
+                                }
                             });
                         } else if(response.code) {
                             console.error(response.code);
@@ -421,14 +427,14 @@ if (isset($_POST['delete']) && isset($_POST['id'])) {
     <div id="creationstab" class="w3-row-padding">
         <template id="gr8-creation-template">
             <div class="w3-col l4 m6 s12 w3-margin-bottom">
-                <div class="gr8-theme creation w3-card-2 w3-light-grey w3-padding creation-card">
+                <div class="gr8-theme creation creation-card w3-card-2 w3-light-grey w3-padding w3-round">
                     <div class="creation-link">
-                        <img src="" loading="lazy" class="cre-image w3-card-2 w3-grey creation-thumbnail">
+                        <img src="" loading="lazy" class="cre-image w3-card-2 w3-round w3-border w3-border-light-grey w3-grey creation-thumbnail">
                         <h4 class="creation-title"></h4>
                     </div>
                     <div class="creation-meta">
                         <span class="meta-author">
-                            By you on <span></span>
+                            By <?= $current_user->username ?>, <span></span>
                         </span>
 
                         <div class="meta-stats">
@@ -445,9 +451,9 @@ if (isset($_POST['delete']) && isset($_POST['id'])) {
 
     <template id="gr8-edit-template">
         <div class="w3-modal editingbox" style="display:block;">
-            <div class="w3-modal-content w3-card-4 w3-animate-zoom" style="max-width:600px">
+            <div class="w3-modal-content w3-margin-bottom w3-card-2" style="max-width:600px">
 
-                <header class="w3-container w3-blue w3-padding">
+                <header class="w3-container w3-blue">
                     <span onclick="$('.editingbox').remove()" class="w3-button w3-display-topright w3-large w3-hover-red">&times;</span>
                     <h3>Edit Creation</h3>
                     <h4 id="legacy-warning" class="w3-card-2 w3-yellow w3-padding w3-round w3-hide">This creation is <b>legacy</b>, meaning it cannot be viewed in the viewer or edited in the modeler.</h4>
@@ -479,7 +485,12 @@ if (isset($_POST['delete']) && isset($_POST['id'])) {
 
                     <p>
                         <input type="checkbox" id="can_edit" name="can_edit">
-                        <label for="can_edit"> Let other people open this creation in the modeler</label><br>
+                        <label for="can_edit"> Let other users open this Creation in the Modeler</label><br>
+                    </p>
+
+                    <p>
+                        <input type="checkbox" id="comments_enabled" name="comments_enabled">
+                        <label for="comments_enabled"> Allow other users to leave comments on this Creation</label><br>
                     </p>
 
                     <p>
@@ -487,7 +498,7 @@ if (isset($_POST['delete']) && isset($_POST['id'])) {
                         <a id="modeler-open" href="">Edit in modeler</a><br />
                         <a id="viewer-open" href="">View public page</a>
                     </p>
-                    
+
                     <div class="w3-padding-16">
                         <span class="w3-left">
                             <button type="submit" name="edit-delete" id="edit-delete" class="w3-button w3-red w3-round">Delete</button>

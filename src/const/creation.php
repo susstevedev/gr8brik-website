@@ -477,6 +477,7 @@ function fetch_build($model_id, $csrf) {
 		'is_subbed_fav' => $is_subbed_fav ?? false,
         'likes' => $favs,
         'comments' => $replies,
+        'comments_enabled' => (bool) $row2['replies_enabled'],
         'soft_message' => $soft_message,
     ];
     return json_encode($data);
@@ -533,36 +534,48 @@ function fetch_comments(int $model_id, string $csrf): mixed {
     $model_id = (int)$model_id;
     $id = loggedin() ? ((int)$current_user->id ?? 0) : false;
 	$is_admin = loggedin() ? ((bool)$current_user->admin ?? false) : false;
+
 	$notifications = new Notifications($conn2);
+    $dbu = DB_NAME;
+    $dbc = DB_NAME2;
 
-    if($id && $current_user->admin !== true) {
-	    $sql = "SELECT * FROM comments WHERE model = $model_id AND hidden = 0 ORDER BY id ASC";
-    } else {
-        $sql = "SELECT * FROM comments WHERE model = $model_id ORDER BY id ASC";
-    }
+    $cre_stmt = $conn->prepare("SELECT * FROM model WHERE id = ?");
+    $cre_stmt->bind_param("i", $model_id);
+    $cre_stmt->execute();
+    $result = $cre_stmt->get_result();
 
-    $result = $conn->query("SELECT * FROM model WHERE id = '$model_id' AND removed = 0");
-    if($result->num_rows === 0 && (loggedin() && $current_user->admin != true)) {
+    if ($result->num_rows === 0 && (loggedin() && $current_user->admin != true)) {
+        http_response_code(404);
         return json_encode(["error" => ErrorRegistry::get('creation', 'not_found')]);
     }
 
-    $comResult = $conn->query($sql);
+    $com_stmt = $conn->prepare(
+        "SELECT
+        c.id, u.id AS userid, u.username, u.suspended AS user_banned, u.admin AS user_admin, p.verified_badge, p.private_profile, p.picture_small, c.model, c.comment, c.parent, c.votes, c.is_op, c.hidden, c.date, c.edited_at
+        FROM {$dbc}.comments c
+        LEFT JOIN {$dbu}.users u
+        ON c.user = u.id
+        LEFT JOIN {$dbu}.user_profiles p
+        ON c.user = p.userid
+        WHERE model = ?
+        AND u.deactive IS NULL
+        ORDER BY id ASC"
+    );
+    $com_stmt->bind_param("i", $model_id);
+    $com_stmt->execute();
+    $comResult = $com_stmt->get_result();
+
     $rows = [];
 	$tree = [];
     $lookup = [];
     $fav_ids = [];
-
     $blocked = [];
-    $privated = [];
 
     while ($row = $comResult->fetch_assoc()) {
         $rows[$row['id']] = $row;
     }
 
     if (!empty($rows)) {
-        $userIds = array_column($rows, 'user');
-        $users = User::getUsers($userIds);
-
         if(loggedin()) {
             //comment favs
             $stmtFavs = $conn->prepare("SELECT comment_id FROM comment_votes WHERE user_id = ? AND model_id = ?");
@@ -596,13 +609,13 @@ function fetch_comments(int $model_id, string $csrf): mixed {
             }
         }
 
-        foreach ($users as $c_user_id => $c_user) {
+        /*foreach ($users as $c_user_id => $c_user) {
 			if(!empty($c_user->profile)) {
 				if($c_user->profile->private_profile && !User::isFollowing($c_user_id) && $c_user_id !== $id) {
 					$privated[$c_user_id] = true;
 				}
 			}
-        }
+        }*/
     }
 
 	foreach($rows as $row) {
@@ -614,13 +627,13 @@ function fetch_comments(int $model_id, string $csrf): mixed {
 			'report' => false,
 		];
 
+        $valid = true;
         $comment_id = $row['id'];
         $comment_votes = Numbers::format($row['votes']);
         $comment_og = htmlspecialchars($row['comment']);
         $comment_md = Formatter::render($comment_og);
 
-		$c_user_id = (int)$row['user'] ?? 0;
-        $userRow = $users[$c_user_id] ?? [];
+		$c_user_id = (int)$row['userid'] ?? 0;
 
 		if(loggedin()) {
 			$actions = [
@@ -632,51 +645,57 @@ function fetch_comments(int $model_id, string $csrf): mixed {
 			];
 		}
 
-        $date = time_ago(date('Y-m-d H:i:s', is_numeric($row['date']) ? $row['date'] : 0));
-        $edited_at = null;
-
         //c_user_blablabla got annoying
+
+        //update dec 1st 2026: i have recreated the initial problem
         $c_user_data = [
-            'name' => $userRow->username ?? '[deleted]',
-            'admin' => $userRow->admin ?? false,
-            'verified' => $userRow->profile->verified_badge ?? false,
+            'name' => $row['username'] ?? false,
+            'admin' => $row['user_admin'] ?? false,
+            'verified' => $row['verified_badge'] ?? false,
             'is_op' => $row['is_op'] ?? 0,
-            'picture' => $userRow->profile->picture_small ?? '/img/no_image.png',
-            'banned' => $userRow->suspended ?? false,
-            'removed' => !$userRow ? true : false,
-            'private' => $privated[$c_user_id] ?? false,
+            'picture' => $row['picture_small'] ?? '/img/no_image.png',
+            'banned' => $row['suspended'] ?? false,
+            'removed' => !$row['userid'] ? true : false,
 			'you_blocked' => $blocked[$c_user_id]['you_blocked'] ?? false,
 			'they_blocked' => $blocked[$c_user_id]['they_blocked'] ?? false,
         ];
+        
+        if($valid && $row['hidden']) {
+            if($is_admin) {
+                $c_user_data['removed'] = true;
+                $c_user_data['picture'] = null;
 
-        if(!$userRow || $userRow->deactive !== null) {
-			$message = ErrorRegistry::get('comment', 'owner_not_found');
-            $c_user_data['removed'] = true;
-            $c_user_data['picture'] = null;
-
-			$actions['reply'] = false;
-			$actions['fav'] = false;
+                $actions['reply'] = false;
+                $actions['fav'] = false;
+            } else {
+                $message = ErrorRegistry::get('comment', 'removed');
+                $valid = false;
+            }
         }
 
-		if($c_user_data['banned']) {
+        if($valid && !$row['userid']) {
+            $c_user_data['removed'] = true;
+			$message = ErrorRegistry::get('comment', 'owner_not_found');
+            $valid = false;
+        }
+
+		if($valid && $c_user_data['banned']) {
 			// Dude. The guy that wrote that comment is fucked up bruah
             $message = ErrorRegistry::get('comment', 'owner_banned');
-            $c_user_data['removed'] = true;
-            $c_user_data['picture'] = null;
-
-			$actions['reply'] = false;
-			$actions['fav'] = false;
+            $valid = false;
         }
 
-        if($c_user_data['private']) {
-            continue;
+        if($valid && $row['private_profile'] && !User::isFollowing($c_user_id) && (trim($id) !== trim($c_user_id))) {
+            $message = ErrorRegistry::get('comment', 'owner_private');
+            $valid = false;
         }
 
+        $date = time_ago(date('Y-m-d H:i:s', is_numeric($row['date']) ? $row['date'] : 0));
         if((int)$row['edited_at'] !== 0) {
             $edited_at = time_ago(date('Y-m-d H:i:s', is_numeric($row['edited_at']) ? $row['edited_at'] : 0));
         }
 
-        if(loggedin()) {
+        if($valid && loggedin()) {
             if ($c_user_data['you_blocked'] && $c_user_data['they_blocked']) {
                 $c_user_data['removed'] = true;
 				$c_user_data['picture'] = null;
@@ -696,8 +715,6 @@ function fetch_comments(int $model_id, string $csrf): mixed {
             }
         }
 
-        $valid = true;
-
         if($valid) {
             $lookup[$comment_id] = [
                 'success' => true,
@@ -708,6 +725,7 @@ function fetch_comments(int $model_id, string $csrf): mixed {
                     'removed' => $c_user_data['removed'],
                     'admin' => $c_user_data['admin'],
                     'verified' => $c_user_data['verified'],
+                    'private' => $row['private_profile'],
                     'name' => $c_user_data['name'],
                     'is_op' => $c_user_data['is_op'],
                     'picture' => $c_user_data['picture'],
@@ -718,7 +736,7 @@ function fetch_comments(int $model_id, string $csrf): mixed {
                 'comment_md' => !$c_user_data['they_blocked'] ? $comment_md : null,
                 'comment_og' => $comment_og,
                 'date' => $date,
-                'edited_at' => $edited_at,
+                'edited_at' => $edited_at ?? null,
                 'votes' => $comment_votes,
                 'voted' => isset($fav_ids[$comment_id]),
                 'conversation_subbed' => $notifications->get_subscribers('comment_reply', $comment_id),
@@ -755,7 +773,7 @@ function fetch_comments(int $model_id, string $csrf): mixed {
 /**
  * Finds comment by ID in threaded comment array
  */
-function comment_find_by_id(array $comments, int $parent_id) {
+function comment_find_by_id(array $comments, int $parent_id) : array | null {
     foreach ($comments as $comment) {
         if ($comment['id'] == $parent_id) {
             return $comment;
@@ -821,24 +839,21 @@ function add_comment($model_id, $csrf, $comment, $parent) {
         }
     }
 
-    if(strlen($comment) > 500) {
-        return ['success' => false, 'error' => ErrorRegistry::get('comment', 'too_long')];
-    }
+    $stmt_cre = $conn->prepare("SELECT user, replies_enabled FROM model WHERE id = ? AND removed = 0");
+    $stmt_cre->bind_param("i", $model_id);
+    $stmt_cre->execute();
+    $res = $stmt_cre->get_result();
 
-    if(empty($comment)) {
-        return ['success' => false, 'error' => ErrorRegistry::get('comment', 'too_short')];
-    }
-
-    $stmt4 = $conn->prepare("SELECT user FROM model WHERE id = ? AND removed = 0");
-    $stmt4->bind_param("i", $model_id);
-    $stmt4->execute();
-    $result = $stmt4->get_result();
-
-    if($result->num_rows === 0) {
+    if($res->num_rows === 0) {
         return ['success' => false, 'error' => ErrorRegistry::get('creation', 'not_found')];
     }
+    $row = $res->fetch_assoc();
 
-    $userid = $result->fetch_assoc()['user'] ?? null;
+    $userid = $row['user'] ?? null;
+
+    if(!$row['replies_enabled']) {
+        return ['success' => false, 'error' => ErrorRegistry::get('creation', 'comments_disabled')];
+    }
 
     $stmt_blocked = $conn2->prepare("SELECT * FROM user_blocks WHERE (userid = ? AND profileid = ?) OR (profileid = ? AND userid = ?)");
     $stmt_blocked->bind_param("iiii", $id, $userid, $id, $userid);
@@ -885,6 +900,14 @@ function add_comment($model_id, $csrf, $comment, $parent) {
         }
     }
 
+    if(strlen($comment) > 500) {
+        return ['success' => false, 'error' => ErrorRegistry::get('comment', 'too_long')];
+    }
+
+    if(empty($comment)) {
+        return ['success' => false, 'error' => ErrorRegistry::get('comment', 'too_short')];
+    }
+
 	$date = time();
     $is_op = $id === $userid ? 1 : 0;
     $comment = Formatter::prepare($comment);
@@ -929,6 +952,9 @@ function add_comment($model_id, $csrf, $comment, $parent) {
             $notifications->notify_subscribers('comment_reply', $parent, $id);
         }
 
+        $cre_comments = json_decode(fetch_comments($model_id, $_SESSION['csrf']), true) ?? [];
+        $added_comment = comment_find_by_id($cre_comments, $last_id) ?? [];
+
         return [
             'success' => true,
             'message' => 'Comment sent!',
@@ -943,8 +969,9 @@ function add_comment($model_id, $csrf, $comment, $parent) {
             ],
             'thread' => [
                 'replies' => $reply_count,
+                'added_comment' => $added_comment,
                 'creation' => [
-                    'comments' => json_decode(fetch_comments($model_id, $_SESSION['csrf']), true),
+                    'comments' => $cre_comments,
                 ],
             ],
             'user' => [

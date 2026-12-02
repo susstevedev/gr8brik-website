@@ -276,7 +276,6 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 				}
 
 				if ($c_user_exists) {
-					$user_post_count = userreplycount($c_user) ?? 0;
 					$c_user_blocked = isset($blocked[$c_user]['they_blocked']) ? true : false;
 
 					if ($c_user_blocked) {
@@ -305,7 +304,7 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 						<time title="<?php echo $c_edited ?>" datetime="<?php echo $c_edited ?>">Edited <?php echo time_ago($c_edited) ?></time><br />
 					<?php }
 					if ($c_user_exists) { ?>
-						<span><?php echo $user_post_count ?> total posts</span>
+						<span><?php echo userreplycount($c_user) ?> total posts</span>
 					<?php } ?>
 				</div>
 				<div class="gr8-theme w3-display-container w3-card-2 w3-light-grey w3-padding-small w3-round-small w3-col m9 l9">
