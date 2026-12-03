@@ -88,7 +88,6 @@ if(isset($_POST['queryFile']) && isset($_POST['id'])) {
     exit;
 }
 
-
 if(isset($_GET['auth']) && isset($_GET['creId'])) {
     header('Cache-Control: no-store, no-cache, must-revalidate');
     header('Content-Type: application/json');
@@ -101,6 +100,25 @@ if(isset($_GET['auth']) && isset($_GET['creId'])) {
         'creId' => $_GET['creId']
     ]);
     exit;
+}
+
+if(isset($_GET['image']) && isset($_GET['creId'])) {
+    $id = $_GET['creId'];
+
+    $res = creation_image($id);
+
+    if($res->success === true) {
+        $mime = $res->mime ?? 'image/png';
+        $path = $res->path ?? null;
+
+        header("Content-Type: " . $mime);
+        echo file_get_contents($path);
+        exit;
+    } else {
+        header('Content-Type: text/plain');
+        echo $res->message ?? 'An error occured while receiving the image';
+        exit;
+    }
 }
 
 if(isset($_GET['get_viewer_auth'])) {

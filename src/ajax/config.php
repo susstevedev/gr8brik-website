@@ -105,7 +105,7 @@ if (isset($_SESSION['userid'])) {
     $handler->user($_SESSION['userid']);
 }
 
-if(APP_FEATURES['RATE_LIMITING_ENABLE']) {
+if(APP_CONFIG['APP_FEATURES']['RATE_LIMITING_ENABLE']) {
     if (!isset($_SESSION['requests'])) {
         $_SESSION['requests'] = [];
     }

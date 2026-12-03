@@ -125,7 +125,7 @@
 
     $pageTitle = ($data['name'] ?? "Unnamed Creation") . " by " . ($data['user']['name'] ?? 'A User');
     $pageDesc = 'View a 3d model of ' . ($data['name'] ?? "") . ' and related on Gr8Brik';
-    $pageCanonical = appSpace->__urls->app . '/creations/' . ($_GET['id'] ?? null);
+    $pageCanonical = APP_URL . '/creations/' . ($_GET['id'] ?? null);
     require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';
 ?>
 

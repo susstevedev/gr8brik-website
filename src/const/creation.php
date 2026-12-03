@@ -216,7 +216,7 @@ function save_creation($build_id, $name, $desc, $modelJson, $visible, $screensho
         imagesavealpha($image, true);
         imagedestroy($image);
 
-        if (!imagewebp($image, $screenshot_path, APP_FEATURES['CREATION']['THUMBNAIL_MAX_QUALITY'])) {
+        if (!imagewebp($image, $screenshot_path, APP_CONFIG['APP_FEATURES']['CREATION']['THUMBNAIL_MAX_QUALITY'])) {
             http_response_code(500);
             return ['error' => ErrorRegistry::get('creation', 'thumbnail_save_fail')];
         }
@@ -465,10 +465,13 @@ function fetch_build($model_id, $csrf) {
         'description_markdown' => $description_markdown,
         'name' => $name,
         'date' => date("F j, Y, g:i a", strtotime($row2['date'])),
-        'screenshot' => $row2['screenshot'],
+        'screenshot_raw' => $row2['screenshot'],
+        'screenshot' => APP_CONFIG['urls']['siteUrl'] . "/img/cre/{$model_id}.webp",
         'views' => $views,
-        'is_removed' => $row2['removed'],
-        'legacy' => $row2['legacy'],
+        'is_removed' => (bool) $row2['removed'],
+        'removed_by' => $row2['removed_by'],
+        'removed_at' => $row2['removed_at'],
+        'legacy' => (bool) $row2['legacy'],
         'can_edit' => $can_edit,
         'is_owner' => $is_owner,
         'voted' => $voted,
@@ -495,6 +498,66 @@ function view_creation(int $cid) {
         $view_stmt->execute([$cid]);
         $_SESSION['viewed_creation_ids'][] = $cid;
     }
+}
+
+function creation_image($id) {
+    global $current_user;
+
+    $con = Database::get(DB_NAME2);
+    $res = new stdClass();
+
+    $stmt = $con->prepare("SELECT screenshot, removed, visibility, user FROM model WHERE id = ?");
+    $stmt->bind_param("i", $id);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $row = $result->fetch_assoc();
+
+    if (!$row) {
+        http_response_code(404);
+        $res->success = false;
+        $res->message = ErrorRegistry::get('creation', 'not_found');
+        return $res;
+    }
+
+    $id = loggedin() ? ($current_user->id ?? false) : false;
+    $is_admin = (isset($current_user->admin) && $current_user->admin === true);
+    $is_owner = (loggedin() && isset($current_user) && trim($id) === trim($row['user']));
+
+    if ($row['removed'] === 1) {
+        if(!$is_admin) {
+            http_response_code(404);
+            $res->success = false;
+            $res->message = ErrorRegistry::get('creation', 'not_found');
+            return $res;
+        }
+    }
+
+    if ($row['visibility'] === 'private') {
+        if (!$is_admin && !$is_owner) {
+            http_response_code(404);
+            $res->success = false;
+            $res->message = ErrorRegistry::get('creation', 'not_found');
+            return $res;
+        }
+    }
+
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $path = realpath($_SERVER['DOCUMENT_ROOT'] . $row['screenshot']);
+
+    if(!file_exists($path)) {
+        http_response_code(404);
+        $res->success = false;
+        $res->message = ErrorRegistry::get('creation', 'not_found');
+        return $res;
+    }
+
+    $mime = $finfo->file($path);
+    http_response_code(200);
+
+    $res->success = true;
+    $res->mime = $mime;
+    $res->path = $path;
+    return $res;
 }
 
 function fetch_tags(int $cid) {

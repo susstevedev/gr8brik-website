@@ -382,7 +382,7 @@ class AccountSettings {
         if($result->num_rows != 0) {
             if($row['email'] === $old) {
                 $sql2 = "UPDATE users SET email = '$new', verify_token = '$rand' WHERE id = '$id' AND deactive IS NULL";
-                if(APP_FEATURES['SEND_OUTGOING_EMAILS']) {
+                if(APP_CONFIG['APP_FEATURES']['SEND_OUTGOING_EMAILS']) {
                     $email = AccountManager::send_verify_email($rand, $new);
 
                     if ($conn->query($sql2) === TRUE && $email) {

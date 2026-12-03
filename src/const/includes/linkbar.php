@@ -33,27 +33,27 @@
                 <?php GenerateSVGs::get('bi-envelope-at'); ?>
             </a>
 
-            <a href="<?php echo appSpace->__urls->__socials->twitter ?>" target="_blank" class="w3-hover-text-blue" alt="Twitter">
+            <a href="<?php echo APP_CONFIG['urls']['socials']['twitter'] ?>" target="_blank" class="w3-hover-text-blue" alt="Twitter">
                 <?php GenerateSVGs::get('bi-twitter-x'); ?>
             </a>
 
-            <a href="<?php echo appSpace->__urls->__socials->youtube ?>" target="_blank" class="w3-hover-text-red" alt="YouTube">
+            <a href="<?php echo APP_CONFIG['urls']['socials']['youtube'] ?>" target="_blank" class="w3-hover-text-red" alt="YouTube">
                 <?php GenerateSVGs::get('bi-youtube'); ?>
             </a>
 
-            <a href="<?php echo appSpace->__urls->__socials->github ?>" target="_blank" class="w3-hover-text-white" alt="Github">
+            <a href="<?php echo APP_CONFIG['urls']['socials']['github'] ?>" target="_blank" class="w3-hover-text-white" alt="Github">
                 <?php GenerateSVGs::get('bi-github'); ?>
             </a>
 
-            <a href="<?php echo appSpace->__urls->__socials->reddit ?>" target="_blank" class="w3-hover-text-orange" alt="Reddit">
+            <a href="<?php echo APP_CONFIG['urls']['socials']['reddit'] ?>" target="_blank" class="w3-hover-text-orange" alt="Reddit">
                 <?php GenerateSVGs::get('bi-reddit'); ?>
             </a>
 
-            <a href="<?php echo appSpace->__urls->__socials->discord ?>" target="_blank" alt="Discord">
+            <a href="<?php echo APP_CONFIG['urls']['socials']['discord'] ?>" target="_blank" alt="Discord">
                 <?php GenerateSVGs::get('bi-discord'); ?>
             </a>
         </span>
 
         <p class="w3-small">Lego&#174;, the Lego&#174; logo, the Minifigure&#8482;, and the Brick&#8482; and Knob&#8482; configurations are trademarks of the Lego&#174; company, which does not sponsor, authorize, or endorse this site.</p>
     </footer><br />
-</body></html>
+</div></body></html>

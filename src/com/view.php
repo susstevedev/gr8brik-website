@@ -212,7 +212,7 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 
 	$pageTitle = $title ?? 'Community forums';
 	$pageDesc = 'Talk on the Gr8Brik community forums';
-	$pageCanonical = appSpace->__urls->app . '/topic/' . ($post_id ?? null);
+	$pageCanonical = APP_URL . '/topic/' . ($post_id ?? null);
 	$pageScripts = ['/lib/forum.js'];
 
 	require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';

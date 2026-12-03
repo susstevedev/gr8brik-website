@@ -111,24 +111,25 @@ if (isset($_GET['feature_v3'])) {
     <a href="?<?= http_build_query($query_back) ?>"><button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo">Back</button></a>&nbsp;
     <a href="?<?= http_build_query($query_forward) ?>"><button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo">Forward</button></a>
 
-    <div class="w3-right" id="sorting-options" style="display: flex; align-items: center; gap: 15px;">
-        <form id="list-search-cre" name="list-search-cre" class="w3-white" method="get" action="" style="display: inline-flex; align-items: center; border: 1px solid #ccc;">
-            <button form="list-search-cre" class="w3-btn w3-hover-none w3-mobile" id="search-button-2">
+    <div class="w3-container w3-margin-top w3-right w3-mobile" id="sorting-options">
+        <form id="list-search-cre" name="list-search-cre" class="w3-mobile w3-white w3-border w3-border-grey" method="get" action="">
+            <button form="list-search-cre" class="w3-btn w3-hover-none" id="search-button-2">
                 <i class="fa fa-search" aria-hidden="true"></i>
             </button>
             <input name="q" class="w3-padding" type="text" value="<?php echo isset($_GET['q']) ? htmlspecialchars($_GET['q']) : null ?>" id="search-input-2" placeholder="Search for..." style="border:none; outline:none;">
         </form>
 
-        <form id="list-tags-cre" name="list-tags-cre" class="w3-white" method="get" action="" style="display: inline-flex; align-items: center; border: 1px solid #ccc;">
-            <button form="list-tags-cre" class="w3-btn w3-hover-none w3-mobile">
+        <form id="list-tags-cre" name="list-tags-cre" class="w3-mobile w3-white w3-border w3-border-grey" method="get" action="">
+            <button form="list-tags-cre" class="w3-btn w3-hover-none">
                 <i class="fa fa-search" aria-hidden="true"></i>
             </button>
             <input name="t" class="w3-padding" type="text" value="<?php echo isset($_GET['t']) ? htmlspecialchars($_GET['t']) : null ?>" placeholder="Tags (seperated by comma)" style="border:none; outline:none;">
         </form>
 
-        <form id="sorting" name="sorting" method="get" style="display: inline-flex; align-items: center; gap: 8px;">
+        <form id="sorting" name="sorting" method="get">
             <label for="sort"><span>Sort by&nbsp;</span></label>
-            <select class="w3-select w3-light-grey w3-border w3-border-grey" name="sort" id="sort" style="width: auto; padding: 4px 8px;">
+
+            <select class="w3-select w3-light-grey w3-border w3-border-grey" name="sort" id="sort">
                 <option disabled>Select...</option>
 
                 <?php
@@ -160,7 +161,7 @@ if (isset($_GET['feature_v3'])) {
                     ON p.userid = m.user
                     WHERE m.visibility = 'public'";
 
-        $sql = "{$sql_begin} {$sort_options['all']['sql']}";
+        $sql = "{$sql_begin} {$sort_options['all']['sql']} LIMIT 12 OFFSET {$offset}";
 
         if (loggedin() && isset($current_user)) {
             $id = $current_user->id ?? 0;

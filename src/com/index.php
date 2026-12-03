@@ -152,7 +152,7 @@
                     $last_post_username = null;
                 }
 
-                if(APP_FEATURES['BLOG_ENABLE']) {
+                if(APP_CONFIG['APP_FEATURES']['BLOG_ENABLE']) {
                     $conn = Database::get(DB_NAME4);
                     $sql = "SELECT id, user, title, post, date FROM posts ORDER BY date DESC LIMIT $limit OFFSET $offset";
                     $stmt = $conn->prepare($sql);

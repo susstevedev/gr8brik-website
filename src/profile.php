@@ -186,7 +186,7 @@ if(isset($_POST['unban-submit'])) {
 <?php
     $pageTitle = (isset($data['username']) ? $data['username'] : 'Profile') . '\'s profile';
     $pageDesc = 'View ' . (isset($data['username']) ? $data['username'] : 'Profile') . '\'s Creations and more on Gr8Brik';
-    $pageCanonical = appSpace->__urls->app . '/users/' . ($data['userid'] ?? null);
+    $pageCanonical = APP_URL . '/users/' . ($data['userid'] ?? null);
     require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';
     include 'navbar.php';
 ?>

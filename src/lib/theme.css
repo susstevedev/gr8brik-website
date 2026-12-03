@@ -109,6 +109,28 @@ body.mode-dark .creation-meta {
     padding-top: 4px;
 }
 
+@media only screen and (min-width: 600px) {
+    #sorting-options {
+        display: flex;
+        align-items: center;
+    }
+
+    #sorting-options form {
+        margin-right: 15px;
+    }
+
+    #sorting-options #sorting {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    #sorting-options #sorting #sort {
+        margin-right: 8px;
+        width: auto;
+        padding: 4px 8px;
+    }
+}
+
 /* creation card on the creations main page */
 
 .creation-page-title {
@@ -411,6 +433,14 @@ img.emoji {
 
     .creation-page-meta span {
         display: inline;
+    }
+
+    .creation-meta {
+        font-size: 1em;
+    }
+
+    .creation-title {
+        font-size: 1.5em;
     }
 
     #model-embed, [data-testid="description"] {

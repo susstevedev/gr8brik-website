@@ -4,7 +4,7 @@
 
     $pageTitle = "Terms and Conditions";
     $pageDesc = 'Read the terms and conditions of Gr8Brik';
-    $pageCanonical = appSpace->__urls->app . '/terms';
+    $pageCanonical = APP_URL . '/terms';
 
     require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';
     include 'navbar.php';

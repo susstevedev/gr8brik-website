@@ -29,27 +29,27 @@ if(!loggedin() && !isset($_COOKIE['hide_login_ad'])) {
         <a href="/terms.php">Terms and Conditions</a>.
         <a href="/privacy.php">Privacy Policy</a>.
         
-        <a href="mailto:<?php echo DB_MAIL ?>" target="_blank" class="w3-hover-text-red" alt="Email">
+        <a href="mailto:<?= DB_MAIL ?>" target="_blank" class="w3-hover-text-red" alt="Email">
             <?php GenerateSVGs::get('bi-envelope-at'); ?>
         </a>
 
-        <a href="<?php echo appSpace->__urls->__socials->twitter ?>" target="_blank" class="w3-hover-text-blue" alt="Twitter">
+        <a href="<?= APP_CONFIG['urls']['socials']['twitter'] ?>" target="_blank" class="w3-hover-text-blue" alt="Twitter">
             <?php GenerateSVGs::get('bi-twitter-x'); ?>
         </a>
 
-        <a href="<?php echo appSpace->__urls->__socials->youtube ?>" target="_blank" class="w3-hover-text-red" alt="YouTube">
+        <a href="<?= APP_CONFIG['urls']['socials']['youtube'] ?>" target="_blank" class="w3-hover-text-red" alt="YouTube">
             <?php GenerateSVGs::get('bi-youtube'); ?>
         </a>
 
-        <a href="<?php echo appSpace->__urls->__socials->github ?>" target="_blank" class="w3-hover-text-white" alt="Github">
+        <a href="<?= APP_CONFIG['urls']['socials']['github'] ?>" target="_blank" class="w3-hover-text-white" alt="Github">
             <?php GenerateSVGs::get('bi-github'); ?>
         </a>
 
-        <a href="<?php echo appSpace->__urls->__socials->reddit ?>" target="_blank" class="w3-hover-text-orange" alt="Reddit">
+        <a href="<?= APP_CONFIG['urls']['socials']['reddit'] ?>" target="_blank" class="w3-hover-text-orange" alt="Reddit">
             <?php GenerateSVGs::get('bi-reddit'); ?>
         </a>
 
-        <a href="<?php echo appSpace->__urls->__socials->discord ?>" target="_blank" alt="Discord">
+        <a href="<?= APP_CONFIG['urls']['socials']['discord'] ?>" target="_blank" alt="Discord">
             <?php GenerateSVGs::get('bi-discord'); ?>
         </a>
     </p>

@@ -4,7 +4,7 @@
         <a href="/list?sort=all" class="w3-bar-item w3-button"><i class="fa fa-building-o" aria-hidden="true"></i>Creations</a>
         <a href="/com" class="w3-bar-item w3-button"><i class="fa fa-commenting-o" aria-hidden="true"></i>Community</a>
 
-        <?php if(APP_FEATURES['BLOG_ENABLE']) { ?>
+        <?php if(APP_CONFIG['APP_FEATURES']['BLOG_ENABLE']) { ?>
             <a href="http://blog.gr8brik.rf.gd/" class="w3-bar-item w3-button" target="_blank"><i class="fa fa-pencil-square-o" aria-hidden="true"></i>Blog</a>
         <?php } ?>
 
@@ -80,7 +80,9 @@
         <a href="/list"><span class="fa fa-building-o w3-xlarge w3-padding-small"></span></a>
         <a href="/com/"><span class="fa fa-commenting-o w3-xlarge w3-padding-small"></span></a>
         <a href="/acc/messages"><span class="fa fa-comments-o w3-xlarge w3-padding-small"></span></a>
-        <a href="http://blog.gr8brik.rf.gd/index"><span class="fa fa-pencil-square-o w3-xlarge w3-padding-small"></span></a>
+        <?php if(APP_CONFIG['APP_FEATURES']['BLOG_ENABLE']) : ?>
+            <a href="http://blog.gr8brik.rf.gd/index"><span class="fa fa-pencil-square-o w3-xlarge w3-padding-small"></span></a>
+        <?php endif; ?>
         <a href="/acc/index"><span class="fa fa-user-o w3-xlarge w3-padding-small"></span></a>
     </div>
 

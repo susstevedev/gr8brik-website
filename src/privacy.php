@@ -4,7 +4,7 @@
 
     $pageTitle = "Privacy Policy";
     $pageDesc = 'Read the privacy policy of Gr8Brik';
-    $pageCanonical = appSpace->__urls->app . '/privacy';
+    $pageCanonical = APP_URL . '/privacy';
 
     require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';
     include 'navbar.php';
