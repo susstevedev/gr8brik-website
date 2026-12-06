@@ -230,8 +230,13 @@ if (!loggedin() || !isset($current_user)) {
     <a class="w3-btn w3-red w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-pink" href="login.php?status=logout">Logout</a><hr />
 
     <h2>Danger zone</h2>
-    <div class="tooltip">
+    <!--<div class="tooltip">
         <button onclick="document.getElementById('deactive').style.display='block'" name='deactive' class='w3-btn w3-red w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-pink' />Delete Account</button>
+        <span class="w3-tag w3-round w3-blue w3-padding-small tooltiptext"><i class="fa fa-info-circle" aria-hidden="true"></i> Begin the process of deleting your account and data</span>
+    </div>-->
+
+    <div class="tooltip">
+        <a class="w3-btn w3-red w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-pink" href="/acc/delete/<?= md5($current_user->admin) ?>">Delete Account</a>
         <span class="w3-tag w3-round w3-blue w3-padding-small tooltiptext"><i class="fa fa-info-circle" aria-hidden="true"></i> Begin the process of deleting your account and data</span>
     </div>
 

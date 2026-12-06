@@ -7,13 +7,22 @@ $conn = Database::get(DB_NAME);
 $conn2 = Database::get(DB_NAME2);
 
 if (isset($_GET['feature_v3'])) {
-    $sql = "SELECT m.*, u.username
-    FROM model m
-    INNER JOIN users u
+    $dbc = DB_NAME2;
+    $dbu = DB_NAME;
+
+    $limit = isset($_GET['max']) ? $_GET['max'] : 8;
+    $limit = filter_var($limit, FILTER_VALIDATE_INT);
+
+    $sql = "SELECT m.*, u.username, p.picture_small, p.picture
+    FROM {$dbc}.model m
+    LEFT JOIN {$dbu}.users u
     ON u.id = m.user
-    WHERE m.feature = 1 AND u.deactive IS NULL
-    ORDER BY date
-    DESC LIMIT 6";
+    LEFT JOIN {$dbu}.user_profiles p
+    ON p.userid = m.user
+    WHERE m.feature = 1
+    AND u.deactive IS NULL
+    ORDER BY date DESC
+    LIMIT {$limit}";
 
     $stmt = $conn2->prepare($sql);
     $stmt->execute();
@@ -33,23 +42,40 @@ if (isset($_GET['feature_v3'])) {
             $truncated_username .= "...";
         }
 
+        $thumb = APP_URL . '/img/cre/' . $row2['id'] . strstr($row2['screenshot'], '.');
+
         $creation_count++;
         $creations[] = [
-            'model_id' => $row2['id'],
-            'user' => $row2['user'],
-            'username' => $truncated_username,
-            'pfp' => $usero->profile->picture ?? null,
+            'creId' => $row2['id'],
+            'user' => [
+                'id' => $row2['user'],
+                'name' => $truncated_username,
+                'pfp_mini' => $row2['picture_small'],
+                'pfp_max' => $row2['picture'],
+            ],
+            'urls' => [
+                'creation' => APP_URL . '/creations/' . $row2['id'],
+                'user' => APP_URL . '/@' . urlencode($row2['username'] ?? ''),
+                'user_ajax' => APP_URL . '/ajax/profile?profile=true&actorId=' . $row2['user'],
+                'creation_ajax' => APP_URL . '/ajax/v2/creations?getCreation=true&id=' . $row2['id'],
+                'comments_ajax' => APP_URL . '/ajax/v2/creations?comments=true&id=' . $row2['id'],
+            ],
+            'stats' => [
+                'views' => $row2['views'],
+                'likes' => $row2['likes'],
+                'comments' => $row2['replies'],
+                'filesize' => $row2['size'],
+            ],
             'title' => $truncated_name,
-            'views' => $row2['views'],
-            'likes' => $row2['likes'],
-            'thumb' => $row2['screenshot'],
-            'comments' => $row2['replies'],
+            'thumb' => $thumb,
+            'thumb_raw' => $row2['screenshot'],
             'date' => time_ago($row2['date']),
+            'date_raw' => $row2['date'],
         ];
     }
 
+    header('Content-type: application/json');
     echo json_encode([
-        'build_count' => $creation_count,
         'count' => $creation_count,
         'creations' => $creations
     ]);
@@ -81,6 +107,9 @@ if (isset($_GET['feature_v3'])) {
         $sorting = isset($_GET['sort']) ? $_GET['sort'] : "following";
         $searching = isset($_GET['q']) ? $_GET['q'] : "";
 
+        $dbu = DB_NAME;
+        $dbc = DB_NAME2;
+
         $sort_options = [
             'follow' => ['sql' => null, 'label' => 'Following'],
             'feature' => ['sql' => 'AND feature = 1 ORDER BY date DESC', 'label' => 'Featured'],
@@ -105,6 +134,16 @@ if (isset($_GET['feature_v3'])) {
         if(isset($_GET['sort'])) {
             $query_back['sort'] = $_GET['sort'];
             $query_forward['sort'] = $_GET['sort'];
+        }
+
+        if(isset($_GET['t'])) {
+            $query_back['t'] = $_GET['t'];
+            $query_forward['t'] = $_GET['t'];
+        }
+
+        if(isset($_GET['tid'])) {
+            $query_back['tid'] = $_GET['tid'];
+            $query_forward['tid'] = $_GET['tid'];
         }
     ?>
 
@@ -154,12 +193,13 @@ if (isset($_GET['feature_v3'])) {
         $is_search = false;
         $sql_begin = "SELECT
                     m.id, m.name, m.screenshot, m.date, m.views, m.replies, m.likes, m.size, u.username, u.email, u.id AS userid, u.admin AS useradmin, p.picture_small AS profile_picture
-                    FROM " . DB_NAME2 . ".model m
-                    LEFT JOIN " . DB_NAME . ".users u
+                    FROM {$dbc}.model m
+                    LEFT JOIN {$dbu}.users u
                     ON u.id = m.user
-                    LEFT JOIN " . DB_NAME . ".user_profiles p
+                    LEFT JOIN {$dbu}.user_profiles p
                     ON p.userid = m.user
-                    WHERE m.visibility = 'public'";
+                    WHERE m.visibility = 'public'
+                    AND u.deactive IS NULL";
 
         $sql = "{$sql_begin} {$sort_options['all']['sql']} LIMIT 12 OFFSET {$offset}";
 
@@ -174,8 +214,10 @@ if (isset($_GET['feature_v3'])) {
             if ($has_follows) {
                 $sql = "{$sql_begin} AND m.user IN (SELECT profileid FROM follow WHERE userid = {$id}) ORDER BY m.date DESC LIMIT 12 OFFSET {$offset}";
 
-                if ((isset($_GET['sort']) && $_GET['sort'] === "follow") || (empty($_GET['sort']) && empty($_GET['q']))) {
-                    echo '<div class="w3-col s12 w3-margin-bottom"><p class="w3-panel w3-light-grey w3-padding w3-round">You can get a better feed by following more people. <a href="/users">Find people to follow</a>.</p></div>';
+                if ((isset($_GET['sort']) && $_GET['sort'] === "follow") || (empty($_GET['sort']) && empty($_GET['q']) && empty($_GET['t']) && empty($_GET['tid']))) {
+                    echo '<div class="w3-col s12 w3-margin-bottom w3-panel w3-light-grey w3-round">';
+                    echo '<p>You can get a better feed by following more people. <a href="/users">Find people to follow</a>.</p>';
+                    echo '</div>';
                 }
             } else {
                 echo '<div class="w3-col s12 w3-margin-bottom w3-panel w3-light-grey w3-round">';
@@ -184,6 +226,12 @@ if (isset($_GET['feature_v3'])) {
                 echo '<a href="/rules">Rules</a> • <a href="/terms">Terms and Conditions</a> • <a href="/privacy">Privacy Policy</a>';
                 echo '</div>';
             }
+        } else if ((isset($_GET['sort']) && $_GET['sort'] === "follow") || (empty($_GET['sort']) && empty($_GET['q']) && empty($_GET['t']) && empty($_GET['tid']))) {
+            echo '<div class="w3-col s12 w3-margin-bottom w3-panel w3-light-grey w3-round">';
+            echo '<h4>You\'re not logged in</h4>';
+            echo '<p><a href="/acc/login.php">Login</a> or <a href="/acc/register.php">register</a> to follow and engage with people.</p>';
+            echo '<a href="/rules">Rules</a> • <a href="/terms">Terms and Conditions</a> • <a href="/privacy">Privacy Policy</a>';
+            echo '</div>';
         }
 
         if (isset($_GET['q']) && $_GET['q']) {
@@ -199,28 +247,64 @@ if (isset($_GET['feature_v3'])) {
             echo '<div class="w3-col s12"><p>Search results for <b>' . htmlspecialchars($query) . '</b></p></div>';
         }
 
-        if (isset($_GET['t']) && $_GET['t']) {
+        if ((isset($_GET['t']) && $_GET['t']) || (isset($_GET['tid']) && $_GET['tid'])) {
             $is_search = true;
-            $query = trim($_GET['t']);
+            $is_names = isset($_GET['t']) ? true : (isset($_GET['tid']) ? false : null);
+            $query = trim($is_names ? $_GET['t'] : $_GET['tid']);
             $tags = array_filter(array_map('trim', explode(',', $query)));
+
+            /*$tags_sql_begin = "SELECT
+                m.id, m.name, m.screenshot, m.date, m.views, m.replies, m.likes, m.size,
+                u.username, u.email, u.id AS userid, u.admin AS useradmin, p.picture_small AS profile_picture
+                FROM {$dbc}.model m
+                LEFT JOIN {$dbu}.users u
+                ON u.id = m.user
+                LEFT JOIN {$dbu}.user_profiles p
+                ON p.userid = m.user
+                JOIN {$dbc}.model_tags mt ON m.id = mt.model_id
+                JOIN {$dbc}.tags t ON t.id = mt.tag_id
+                WHERE t.%s IN (%s)
+                AND m.visibility = 'public'
+                AND u.deactive IS NULL
+                LIMIT 12 OFFSET {$offset}";*/
 
             if (!empty($tags)) {
                 $placeholders = implode(', ', array_fill(0, count($tags), '?'));
 
-                $stmt = $conn2->prepare
-                ("SELECT DISTINCT m.* FROM model m
-                JOIN model_tags mt ON m.id = mt.model_id
-                JOIN tags t ON mt.tag_id = t.id
-                WHERE t.tag_name IN ($placeholders)
-                LIMIT 12 OFFSET {$offset}");
+                $tags_sql_begin =
+                "SELECT DISTINCT
+                    m.id, m.name, m.screenshot, m.date, m.views, m.replies, m.likes, m.size,
+                    u.username, u.email, u.id AS userid, u.admin AS useradmin,
+                    p.picture_small AS profile_picture,
+                    (SELECT GROUP_CONCAT(DISTINCT tag_name ORDER BY tag_name ASC SEPARATOR ', ')
+                    FROM {$dbc}.tags
+                    WHERE %s IN ($placeholders)) AS tag_names
+                FROM {$dbc}.model m
+                LEFT JOIN {$dbu}.users u ON u.id = m.user
+                LEFT JOIN {$dbu}.user_profiles p ON p.userid = m.user
+                WHERE m.visibility = 'public'
+                AND u.deactive IS NULL
+                AND EXISTS (
+                    SELECT 1
+                    FROM {$dbc}.model_tags mt
+                    INNER JOIN {$dbc}.tags t ON t.id = mt.tag_id
+                    WHERE mt.model_id = m.id
+                    AND t.%s IN ($placeholders)
+                )
+                ORDER BY m.date DESC
+                LIMIT 12 OFFSET {$offset}";
 
-                $types = str_repeat('s', count($tags));
-                $stmt->bind_param($types, ...$tags);
+                $sql = $is_names ? vsprintf($tags_sql_begin, ['tag_name', 'tag_name']) : vsprintf($tags_sql_begin, ['id', 'id']);
+                $stmt = $conn2->prepare($sql);
+                $types = str_repeat('ss', count($tags));
+                $stmt->bind_param($types, ...$tags, ...$tags);
                 $stmt->execute();
                 $result2 = $stmt->get_result();
+                $rows = $result2->fetch_all(MYSQLI_ASSOC);
 
-                $escaped_tags = array_map('htmlspecialchars', $tags);
-                echo '<div class="w3-col s12"><p>Creations tagged <b>' . implode(', ', $escaped_tags) . '</b></p></div>';
+                if(isset($rows[0])) {
+                    echo '<div class="w3-col s12"><p>Creations tagged <b>' . $rows[0]['tag_names'] . '</b></p></div>';
+                }
             }
         }
 
@@ -252,10 +336,7 @@ if (isset($_GET['feature_v3'])) {
             <?php endif; ?><br />
 
             <?php
-                $rows = [];
-                while ($row = $result2->fetch_assoc()) {
-                    $rows[] = $row;
-                }
+                $rows = isset($rows) ? $rows : $result2->fetch_all(MYSQLI_ASSOC); //hack for tags
 
                 foreach($rows as $row):
                     if (empty($row['name'])) {
@@ -263,13 +344,14 @@ if (isset($_GET['feature_v3'])) {
                     }
 
                     $truncatedName = (mb_strlen($row['name']) > 30) ? mb_substr($row['name'], 0, 30) . '...' : $row['name'];
+                    $thumb = APP_URL . '/img/cre/' . $row['id'] . strstr($row['screenshot'], '.');
             ?>
 
                 <!-- new ui because old one got boring -->
-                <div class="w3-col l4 m6 s12 w3-margin-bottom">
+                <div class="w3-col l3 m6 s12 w3-margin-bottom">
                     <div class="gr8-theme w3-card-2 w3-light-grey w3-padding creation-card w3-padding w3-round">
-                        <a href="/build/<?= $row['id']; ?>" class="creation-link">
-                            <img src="<?= !empty($row['screenshot']) ? $row['screenshot'] : '/img/no_image.png'; ?>" loading="lazy" class="cre-image w3-hover-opacity w3-card-2 w3-grey w3-round w3-border w3-border-light-grey creation-thumbnail" alt="<?= htmlspecialchars($row['name']); ?>">
+                        <a href="/creations/<?= $row['id']; ?>" class="creation-link">
+                            <img src="<?= !empty($thumb) ? $thumb : '/img/no_image.png'; ?>" loading="lazy" class="cre-image w3-hover-opacity w3-card-2 w3-grey w3-round w3-border w3-border-light-grey creation-thumbnail" alt="<?= htmlspecialchars($truncatedName); ?>">
                             <h4 class="creation-title"><?= htmlspecialchars($truncatedName); ?></h4>
                         </a>
                         <div class="creation-meta">
@@ -277,16 +359,16 @@ if (isset($_GET['feature_v3'])) {
                                 <?php if (!$row['userid']) { ?>
                                     By <i>Deleted User</i>
                                 <?php } else { ?>
-                                    By <a class="<?= $row['useradmin'] ? 'w3-text-red' : null ?>" href="/@<?= rawurlencode($row['username']); ?>"><img src="<?= $row['profile_picture'] ?? User::gravatar($row['email'], 25) ?>" class="w3-circle" width="20px" height="20px" alt="Profile Picture" loading="lazy" /><i class="fa fa-at" aria-hidden="true"></i><?= $row['username'] ?></a>
+                                    By <a class="<?= $row['useradmin'] ? 'w3-text-red' : null ?>" href="<?= !empty($row['username']) ? '/@' . rawurlencode($row['username']) : '/users/' . $row['userid'] ?>"><img src="<?= $row['profile_picture'] ?? User::gravatar($row['email'], 25) ?>" class="w3-circle" width="20px" height="20px" alt="Profile Picture" loading="lazy" /><i class="fa fa-at" aria-hidden="true"></i><?= $row['username'] ?></a>
                                 <?php } ?>
                                 on <?= date("d M Y", strtotime($row['date'])) ?>
                             </span>
 
                             <div class="meta-stats">
-                                <span class="views"><i class="fa fa-eye"></i> <?= Numbers::format($row['views']) ?> views</span> •
-                                <span class="favs"><i class="fa fa-star"></i> <?= Numbers::format($row['likes']) ?> favorites</span> •
-                                <span class="comments"><i class="fa fa-comments"></i> <?= Numbers::format($row['replies']) ?> comments</span>
-                                <span class="w3-right"><?= Numbers::filesize($row['size']) ?></span>
+                                <span class="views"><i class="fa fa-eye"></i> <?= Numbers::format($row['views'] ?? 0) ?> views</span> •
+                                <span class="favs"><i class="fa fa-star"></i> <?= Numbers::format($row['likes'] ?? 0) ?> favorites</span> •
+                                <span class="comments"><i class="fa fa-comments"></i> <?= Numbers::format($row['replies'] ?? 0) ?> comments</span>
+                                <span class="w3-right"><?= Numbers::filesize($row['size'] ?? 0) ?></span>
                             </div>
                         </div>
                     </div>

@@ -1,9 +1,4 @@
 <?php
-/*
-    2026 Gr8brik
-    This page, auth.php, is exactly what it sounds like: an authentication system used by Gr8brik
-*/
-
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/errors.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/account_settings.php';
@@ -12,6 +7,44 @@ require_once $_SERVER['DOCUMENT_ROOT'] . '/const/utils/what_browser.php';
 class SessionManager
 {
     public $session;
+
+    public static function getSessions(mixed $db, int $userId)
+    {
+        $stmt = $db->prepare("SELECT * FROM sessions WHERE user = ? ORDER BY timestamp DESC");
+        $stmt->execute([$userId]);
+        $result = $stmt->get_result();
+
+        $sessionAmount = $result->num_rows;
+        $sessions = [];
+        $i = 0;
+
+        while ($row = $result->fetch_assoc()) {
+            $time = date('Y-m-d H:i:s', $row['timestamp']);
+            $time_ago = time_ago($time);
+            $time_formatted = date("F j, Y, g:i a", $row['timestamp']);
+            $can_revoke = hash_equals(trim($row['id']), hash('sha256', $_SESSION['tokenid']));
+
+            $sessions[$i] = [
+                'id' => $row['id'],
+                'ip' => $row['login_from'],
+                'browser' => $row['user_agent'],
+                'time' => $time,
+                'time_ago_formatted' => $time_ago,
+                'time_formatted' => $time_formatted,
+                'can_revoke' => $can_revoke,
+            ];
+
+            $i++;
+        }
+        $result->free();
+
+        return [
+            'success' => true,
+            'browser' => UA,
+            'count' => $sessionAmount,
+            'sessions' => $sessions,
+        ];
+    }
 
     function setSession($session)
     {
@@ -23,6 +56,11 @@ class SessionManager
         $conn = Database::get(DB_NAME);
         $session = $this->session;
 
+        if (!loggedin()) {
+            http_response_code(401);
+            return ['success' => false, 'error' => "Not authenticated"];
+        }
+
         $check = $conn->prepare("SELECT id FROM sessions WHERE id = ?");
         $check->bind_param("s", $session);
         $check->execute();
@@ -31,6 +69,11 @@ class SessionManager
         if ($check->num_rows === 0) {
             http_response_code(404);
             return ['success' => false, 'error' => "Session could not be found or selected."];
+        }
+
+        if(hash_equals(trim($session), hash('sha256', $_SESSION['tokenid']))) {
+            http_response_code(401);
+            return ['success' => false, 'error' => "Session is not permitted to be deleted."];
         }
 
         $stmt = $conn->prepare("DELETE FROM sessions WHERE id = ? LIMIT 1");

@@ -5,7 +5,7 @@
 
 $map = [
     'requires' => [
-        'Slimdown' => $_SERVER['DOCUMENT_ROOT'] . '/lib/jbroadway/Slimdown',
+        'Slimdown' => $_SERVER['DOCUMENT_ROOT'] . '/lib/jbroadway/',
     ],
     'classes' => [
         'Astrotomic\Twemoji\\' => $_SERVER['DOCUMENT_ROOT'] . '/lib/Astrotomic/',
@@ -27,7 +27,7 @@ spl_autoload_register(function (string $classname) use ($map) {
     }
 
     foreach ($map['requires'] as $namespace => $dir) {
-        $file = $dir . '.php';
+        $file = $dir . $namespace . '.php';
 
         if (file_exists($file)) {
             require_once $file;

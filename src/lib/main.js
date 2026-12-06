@@ -87,11 +87,10 @@ $(document).ready(function() {
     }
 
     window.loadFeaturedCreations = function() {
-        var featured;
         $.ajax({
             url: '/list.php',
             type: 'GET',
-            data: { feature_v3: true },
+            data: { feature_v3: true, max: 6 },
             dataType: 'json',
             success: function(res) {
                 let creations = [];
@@ -99,16 +98,16 @@ $(document).ready(function() {
                     let cre = `
                     <div class='gr8-theme w3-card-2 w3-padding'>
                         <b>
-                        	<a href='/build/${creation.model_id}'>${creation.title}</a>
+                        	<a href='${creation.urls.creation}'>${creation.title}</a>
                         </b><br />
                         <span>
-                        	<i class="fa fa-eye"></i>${creation.views} • <i class="fa fa-star"></i>${creation.likes} • 
-                            <a href='/@${encodeURIComponent(creation.username)}'><i class="fa fa-at"></i>${creation.username}</a>
+                        	<i class="fa fa-eye"></i>${creation.stats.views} • <i class="fa fa-star"></i>${creation.stats.likes} • 
+                            <a href='${creation.urls.user}'><i class="fa fa-at"></i>${creation.user.name}</a>
                         </span>
                     </div><br />`;
                     creations.push(cre);
                 });
-                $(".gr8-build-count").addClass('w3-blue w3-tag w3-round').append(res['build_count']);
+                $(".gr8-build-count").addClass('w3-blue w3-tag w3-round').append(res.count);
                 $(".featured-builds").append(creations).fadeIn();
             }
         });
@@ -160,19 +159,19 @@ $(document).ready(function() {
     }
 
     window.load_search = function() {
-            let search_term = $('#search-input').val();
-            if (search_term.length > 0) {
-                $.ajax({
-                    url: '/list',
-                    type: 'GET',
-                    data: { q: search_term },
-                    success: function(r) {
-                        window.location.href = "/list?q=" + encodeURIComponent(search_term).replace(/%20/g, "+");
-                    }
-                });
-            } else {
-                alert('Search must contain at least one character.');
-            }
+        let search_term = $('#search-input').val();
+        if (search_term.length > 0) {
+            $.ajax({
+                url: '/list',
+                type: 'GET',
+                data: { q: search_term },
+                success: function(r) {
+                    window.location.href = "/list?q=" + encodeURIComponent(search_term).replace(/%20/g, "+");
+                }
+            });
+        } else {
+            alert('Search must contain at least one character.');
+        }
     }
 
     //browser-update.org script

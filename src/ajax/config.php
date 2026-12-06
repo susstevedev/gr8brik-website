@@ -21,10 +21,12 @@ require_once 'mysql.php';
 require_once 'errors.php';
 require_once 'ipban.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/const/utils/what_browser.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/const/cookie.php';
 
 class SessHandler implements SessionHandlerInterface {
     private ?mysqli $db = null;
     private mixed $userId = null;
+    private bool|null $active = true;
 
     public function __construct(mysqli $db) {
         $this->db = $db;
@@ -49,13 +51,30 @@ class SessHandler implements SessionHandlerInterface {
     }
 
     public function read($id):string {
-        $id = hash('sha256', $id);
-        $stmt = $this->db->query("SELECT data FROM php_sessions WHERE id = '$id' AND active = 1");
-        $row = $stmt->fetch_assoc();
+        try {
+            $id = hash('sha256', $id);
+            $stmt = $this->db->query("SELECT data, active FROM php_sessions WHERE id = '$id'");
+            $row = $stmt->fetch_assoc();
+
+            if(!$stmt) {
+                throw new SessHandlerException;
+            }
+        } catch (\SessHandlerException $th) {
+            ErrorRegistry::ErrorPage(ErrorRegistry::get('db', 'query_fail'), $th->getMessage());
+            exit;
+        }
 
         if($row) {
-            if($row['data']) {
-                return $row['data'];
+            try {
+                $this->active = (bool)$row['active'];
+                if($row['data'] && $this->active) {
+                    return $row['data'];
+                } else if($row['data'] && !$this->active) {
+                    throw new SessHandlerException(ErrorRegistry::get('auth', 'bad_auth'));
+                }
+            } catch (\SessHandlerException $th) {
+                ErrorRegistry::ErrorPage('Session Exception', $th->getMessage());
+                exit;
             }
         }
 
@@ -63,28 +82,44 @@ class SessHandler implements SessionHandlerInterface {
     }
 
     public function write($id, $data): bool {
-        $id = hash('sha256', $id);
-        $ip = $_SERVER['REMOTE_ADDR'];
-        $useragent = UA; //UA is defined in what_browser.php
+        $is_active = $this->active;
         $userid = $this->userId;
-        $timestamp = time();
 
-        $stmt = $this->db->query("
-            REPLACE INTO php_sessions (id, data, timestamp, ip, ua, userid, active) 
-            VALUES ('$id', '$data', '$timestamp', '$ip', '$useragent', '$userid', 1)
-        ");
-        return $stmt;
+        try {
+            if($is_active) {
+                $id = hash('sha256', $id);
+                $ip = $_SERVER['REMOTE_ADDR'];
+                $useragent = UA; //UA is defined in what_browser.php
+                $timestamp = time();
+
+                try {
+                    $stmt = $this->db->query("
+                        REPLACE INTO php_sessions (id, data, timestamp, ip, ua, userid, active)
+                        VALUES ('$id', '$data', '$timestamp', '$ip', '$useragent', '$userid', '$is_active')
+                    ");
+                    return $stmt;
+                } catch (\SessHandlerException $th) {
+                    ErrorRegistry::ErrorPage(ErrorRegistry::get('db', 'query_fail'), $th->getMessage());
+                    exit;
+                }
+            } else {
+                throw new SessHandlerException(ErrorRegistry::get('auth', 'bad_auth'));
+            }
+        } catch (\SessHandlerException $th) {
+            ErrorRegistry::ErrorPage('Session Exception', $th->getMessage());
+            exit;
+        }
     }
 
     public function destroy($id):bool {
         $id = hash('sha256', $id);
-        $stmt = $this->db->query("DELETE FROM php_sessions WHERE id = '$id'");
+        $stmt = $this->db->query("DELETE FROM php_sessions WHERE id = '$id' AND active = 1");
         return $stmt;
     }
 
     public function gc($maxlifetime):int {
         $old = time() - $maxlifetime;
-        $stmt = $this->db->query("DELETE FROM php_sessions WHERE timestamp < '$old'");
+        $stmt = $this->db->query("DELETE FROM php_sessions WHERE timestamp < '$old' AND active = 1");
         $rows = $stmt ? $this->db->affected_rows : false;
         return $rows;
     }
@@ -194,141 +229,11 @@ if($ban) {
     $ipbano->displayBan($ban);
 }
 
-class Cookie {
-    public ?int $userId = null;
-
-    public function __construct(int $userid) {
-        if(!loggedin() || !$userid) {
-            return false;
-        }
-
-        $user = User::getUser($userid);
-        if(!$user) {
-            return false;
-        }
-
-        if(!self::allow_analytics()) {
-            return false;
-        }
-
-        $this->userId = $user->id;
-    }
-
-    public static function controls() {
-        if (isset($_COOKIE['cookieControlPrefs'])) {
-            $saved_prefs = json_decode(stripslashes($_COOKIE['cookieControlPrefs']), true);
-            if (is_array($saved_prefs)) {
-                return $saved_prefs;
-            } else {
-                setcookie("cookieControlPrefs", "", time() - 3600, "/");
-                unset($_COOKIE["cookieControlPrefs"]);
-                return [];
-            }
-        } else {
-            return [];
-        }
-    }
-
-    public static function allow_analytics() {
-        if(!loggedin()) {
-            return false;
-        }
-
-        $cookie = Cookie::controls();
-
-        if(in_array('analytics', $cookie)) {
-            if (!isset($_SESSION['last_analytics'])) {
-                $_SESSION['last_analytics'] = time();
-                return true;
-            }
-
-            return true;
-        } else {
-            return false;
-        }
-    }
-
-    public function analytics_user(mixed $db, int $id, ?string $content = 'No string hast been provided! Sorcery!') {
-        if(!loggedin()) {
-            return false;
-        }
-
-        if(!Cookie::allow_analytics()) {
-            return false;
-        }
-
-        if(!$this->userId) {
-            return false;
-        }
-        $me = $this->userId ?? 0;
-
-        $stmt = $db->prepare("INSERT INTO analytics (my_user, their_user, content_string, type) VALUES (?, ?, ?, 'user')");
-        $stmt->bind_param("iis", $me, $id, $content);
-        $stmt->execute();
-        return $db->insert_id ?? true;
-    }
-
-    public function analytics_creation(mixed $db, int $id, ?string $content = 'No string hast been provided! Sorcery!') {
-        if(!loggedin()) {
-            return false;
-        }
-
-        if(!Cookie::allow_analytics()) {
-            return false;
-        }
-
-        if(!$this->userId) {
-            return false;
-        }
-        $me = $this->userId ?? 0;
-
-        $stmt = $db->prepare("INSERT INTO analytics (my_user, their_user, content_string, type) VALUES (?, ?, ?, 'creation')");
-        $stmt->bind_param("iis", $me, $id, $content);
-        $stmt->execute();
-        return $db->insert_id ?? true;
-    }
-
-    public function analytics_forum(mixed $db, int $id, ?string $content = 'No string hast been provided! Sorcery!') {
-        if(!loggedin()) {
-            return false;
-        }
-
-        if(!Cookie::allow_analytics()) {
-            return false;
-        }
-
-        if(!$this->userId) {
-            return false;
-        }
-        $me = $this->userId ?? 0;
-
-        $stmt = $db->prepare("INSERT INTO analytics (my_user, their_user, content_string, type) VALUES (?, ?, ?, 'forum')");
-        $stmt->bind_param("iis", $me, $id, $content);
-        $stmt->execute();
-        return $db->insert_id ?? true;
-    }
-
-    public static function del_old_analytics(mixed $db, ?int $days = 30, ?int $lasttime = 43200) {
-        if ($days <= 0) {
-            return false;
-        }
-
-        if (isset($_SESSION['last_analytics_cleanup']) && (time() - $_SESSION['last_analytics_cleanup'] < $lasttime)) { //default is 12 hours
-            return false;
-        }
-
-        $_SESSION['last_analytics_cleanup'] = time();
-
-        $stmt = $db->prepare("DELETE FROM analytics WHERE time < NOW() - INTERVAL ? DAY");
-        $stmt->bind_param("i", $days);
-
-        return $stmt->execute();
-    }
-}
-
 if(!in_array('site-prefs', Cookie::controls())) {
-    setcookie("mode", "", time() - 3600, "/");
-    unset($_COOKIE["mode"]);
+    if(isset($_COOKIE['mode'])) {
+        setcookie("mode", "", time() - 3600, "/");
+        unset($_COOKIE["mode"]);
+    }
 }
 
 if (isset($_GET['get_csrf_token'])) {

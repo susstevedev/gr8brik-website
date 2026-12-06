@@ -1,7 +1,5 @@
 <?php
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
-require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/profile.php';
-require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/notifications.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/const/forum.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . "/const/toMarkdown.php";
 require_once $_SERVER['DOCUMENT_ROOT'] . "/const/utils/time.php";
@@ -268,11 +266,13 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 					$c_user_exists = false;
 					$isAdmin = false;
 					$hasBadge = false;
+					$isPrivate = false;
 					$pfp = '/img/no_image.png';
 				} else {
 					$isAdmin = $row['user_admin'] ?? false;
 					$hasBadge = $row['verified_badge'] ?? false;
-					$pfp = $row['picture'] ?? '/img/no_image.png';
+					$isPrivate = $row['private_profile'] ?? false;
+					$pfp = $row['picture'] ?? User::gravatar($row['user_email'], 100);
 				}
 
 				if ($c_user_exists) {
@@ -293,11 +293,14 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 					<?php } ?>
 						<span class="<?php echo $isAdmin ? "w3-text-red" : null ?>" style="text-overflow: ellipsis;">
 							<?php echo $c_username ?>
+							<span class="badges">
+								<?php echo $hasBadge ? "<i class='fa fa-check-circle' title='This user has been verified as offical & trusted.' aria-hidden='true'></i>" : null ?>
+								<?php echo $isPrivate ? "<i class='fa fa-lock' title='This profile has been privated. You can only view public contibutions if they follow you, or you follow them.' aria-hidden='true'></i>" : null ?>
+							</span>
 						</span>
 					<?php if ($c_user_exists) { ?>
 						</a>
 					<?php } ?>
-					<?php echo $hasBadge ? "&check;" : null ?>
 					<br />
 					<time title="<?php echo $c_date ?>" datetime="<?php echo $c_date ?>">Posted <?php echo time_ago($c_date) ?></time><br />
 					<?php if(!empty($c_edited)) { ?>
@@ -307,6 +310,7 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 						<span><?php echo userreplycount($c_user) ?> total posts</span>
 					<?php } ?>
 				</div>
+
 				<div class="gr8-theme w3-display-container w3-card-2 w3-light-grey w3-padding-small w3-round-small w3-col m9 l9">
 					<pre class="comment-text"><?php echo Formatter::render($decoded_comment) ?></pre><br />
 					<form class="edit w3-hide">

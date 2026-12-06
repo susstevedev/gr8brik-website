@@ -377,6 +377,7 @@ function fetch_build($model_id, $csrf) {
     $replies = number_format($row2['replies'] ?? 0);
     $description_markdown = Formatter::render($row2['description']);
     $name = htmlentities($row2['name'] ?? 'Untited creation');
+    $thumb = APP_URL . '/img/cre/' . $row2['id'] . strstr($row2['screenshot'], '.');
 
 	$usero = User::getUser($userid);
     $user_exists = true;
@@ -466,7 +467,7 @@ function fetch_build($model_id, $csrf) {
         'name' => $name,
         'date' => date("F j, Y, g:i a", strtotime($row2['date'])),
         'screenshot_raw' => $row2['screenshot'],
-        'screenshot' => APP_CONFIG['urls']['siteUrl'] . "/img/cre/{$model_id}.webp",
+        'screenshot' => $thumb,
         'views' => $views,
         'is_removed' => (bool) $row2['removed'],
         'removed_by' => $row2['removed_by'],
@@ -754,7 +755,7 @@ function fetch_comments(int $model_id, string $csrf): mixed {
         }
 
         $date = time_ago(date('Y-m-d H:i:s', is_numeric($row['date']) ? $row['date'] : 0));
-        if((int)$row['edited_at'] !== 0) {
+        if((bool)$row['edited_at'] !== false) {
             $edited_at = time_ago(date('Y-m-d H:i:s', is_numeric($row['edited_at']) ? $row['edited_at'] : 0));
         }
 
@@ -1132,5 +1133,101 @@ function preview_comment($comment_text, $csrf) {
         echo json_encode(['success' => false, 'message' => ErrorRegistry::get('auth', 'bad_csrf')]);
     }
     exit;
+}
+
+/**
+ * Class to hold creationFile.php ajax logic
+ * 
+ * The creationFiles should respect user privacy (toggling open in Modeler off).
+ * 
+ * However, the Creation should still be able to be viewed in the Viewer. That's why we create an "auth token" that basically acts as a dummy CSRF token.
+ * 
+ * Without one provided, the edit setting of the Creation is respected. With one (& assuming that token is valid) we are allowed to view the Creation JSON file anyway, regardless of the edit setting.
+ */
+class CreationFile {
+    public int $creId;
+    public string $authToken;
+    public string $URL;
+
+    public function auth(int $creId) : object
+    {
+        $auth = bin2hex(random_bytes(32));
+        $this->authToken = $auth;
+        $this->creId = $creId;
+        $this->URL = APP_URL . "/ajax/creationFile?queryFile=true&id={$creId}&auth={$auth}";
+
+        return $this;
+    }
+
+    public function queryFile(int $model_id, ?string $userAuthToken = null, ?string $realAuthToken = null) : array
+    {
+        global $current_user;
+
+        $dbu = DB_NAME;
+        $dbc = DB_NAME2;
+        $conn = Database::get($dbc);
+
+        $public_edit = (isset($userAuthToken, $realAuthToken) && hash_equals($realAuthToken, $userAuthToken)) ? true : false;
+
+        $stmt = $conn->prepare
+        ("SELECT m.model, m.name, m.description, m.can_edit, m.visibility, m.removed, u.id AS user_id, u.username, p.picture AS user_pic
+        FROM {$dbc}.model m
+        LEFT JOIN {$dbu}.users u ON u.id = m.user AND u.deactive IS NULL
+        LEFT JOIN {$dbu}.user_profiles p ON p.userid = m.user
+        WHERE m.id = ?");
+
+        $stmt->execute([$model_id]);
+        $row = $stmt->get_result()->fetch_assoc();
+        $is_admin = (isset($current_user->admin) && $current_user->admin === true);
+
+        if (!$row || ($row['removed'] && !$is_admin)) {
+            http_response_code(404);
+            return ["success" => false, "message" => ErrorRegistry::get('creation', 'not_found')];
+        }
+
+        $is_owner = (isset($current_user->id) && trim($current_user->id) === trim($row['user_id']));
+
+        if ($row['visibility'] === 'private' && !$is_admin && !$is_owner) {
+            http_response_code(404);
+            return ["success" => false, "message" => ErrorRegistry::get('creation_file', 'cannot_edit')];
+        }
+
+        if(!$row['can_edit'] && !$public_edit && !$is_admin && !$is_owner) {
+            http_response_code(401);
+            return ["success" => false, "message" => ErrorRegistry::get('creation_file', 'cannot_edit')];
+        }
+
+        $file_path = '../' . $row['model'];
+
+        if(!file_exists($file_path)) {
+            http_response_code(404);
+            return ["success" => false, "message" => ErrorRegistry::get('creation_file', 'not_found')];
+        }
+
+        $raw_array = @json_decode(file_get_contents($file_path), true);
+        if($raw_array === false) {
+            http_response_code(500);
+            return ["success" => false, "message" => ErrorRegistry::get('creation', 'format_invalid')];
+        }
+
+        // white people be like yeah i don't update my servers json i just do it when requested
+        if(isset($raw_array['metadata'])) {
+            if(isset($raw_array['metadata']['name'])) {
+                $raw_array['metadata']['name'] = $row['name'] ?? null;
+            }
+
+            if(isset($raw_array['metadata']['description'])) {
+                $raw_array['metadata']['description'] = $row['description'] ?? null;
+            }
+
+            if(isset($raw_array['metadata']['generator'])) {
+                $raw_array['metadata']['generator'] = "Gr8Brik PHP server";
+            }
+        }
+
+        $raw_array['success'] = true;
+        $raw_array['resource']['db'] = $row;
+        return $raw_array;
+    }
 }
 ?>

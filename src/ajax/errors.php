@@ -200,4 +200,6 @@ class ErrorRegistry {
     <?php
     }
 }
+
+class SessHandlerException extends Exception {};
 ?>

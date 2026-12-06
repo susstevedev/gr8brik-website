@@ -77,9 +77,14 @@ if(isset($_GET['tags'])) {
 
 if(isset($_GET['comments'])) {
     header('Content-Type: application/json');
-    $model_id = isset($_GET['buildId']) ? (int)$_GET['buildId'] : 0;
+
+    $model_id_legacy = isset($_GET['buildId']) ? (int)$_GET['buildId'] : null;
+    $model_id_new = isset($_GET['id']) ? (int)$_GET['id'] : null;
+
+    $model_id = $model_id_new ?? ($model_id_legacy ?? null);
+
     $comment_data = fetch_comments($model_id, $_SESSION['csrf']);
-    echo json_encode($comment_data);
+    echo $comment_data;
     exit;
 }
 

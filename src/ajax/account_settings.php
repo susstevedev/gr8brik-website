@@ -592,13 +592,13 @@ if (isset($_POST['picture'])) {
         ];
 
         $image_cropped = imagecrop($image, $c_options);
-        if($image_cropped === false) {
+        if(!$image_cropped) {
             $error = "Image could not be cropped.";
             $okay = false;
         }
 
         $tiny_image_scale = imagescale($image_cropped, 50, 50);
-        if($tiny_image_scale === false) {
+        if(!$tiny_image_scale) {
             $error = "Smaller image could not be scaled.";
             $okay = false;
         }
@@ -662,7 +662,7 @@ if (isset($_POST['remove_picture'])) {
 
         if ($stmt->execute()) {
             http_response_code(200);
-            exit(json_encode(['success' => true, 'message' => 'Profile picture removed.', 'image' => $current_user->profile->picture ?? null]));
+            exit(json_encode(['success' => true, 'message' => 'Profile picture removed.', 'image' => '/img/no_image.png']));
         } else {
             http_response_code(500);
             exit(json_encode(['success' => false, 'error' => 'Error removing profile picture. Please try again later.']));
@@ -705,7 +705,7 @@ if (isset($_POST['banner'])) {
 
         if ($stmt->execute()) {
             http_response_code(200);
-            exit(json_encode(['success' => true, 'message' => 'Profile banner removed.', 'image' => $current_user->banner ?? '/img/no_image.png']));
+            exit(json_encode(['success' => true, 'message' => 'Profile banner removed.', 'image' => '/img/no_image.png']));
         } else {
             http_response_code(500);
             exit(json_encode(['success' => false, 'error' => 'Error removing profile banner. Please try again later.']));
@@ -756,10 +756,11 @@ if (isset($_POST['logout'])) {
 
 if (isset($_POST['deactive_account'])) {
     if (!loggedin() || !isset($current_user)) {
-        exit('Not logged in.');
+        echo json_encode(['success' => false, 'message' => 'Not logged in']);
+        exit;
     }
 
-    $_pwd = $_POST['password'];
+    $_pwd = isset($_POST['password']) ? $_POST['password'] : null;
     $userid = $current_user->id;
 
     $stmt = $conn->prepare("SELECT password FROM users WHERE id = ? AND deactive IS NULL");
@@ -768,22 +769,23 @@ if (isset($_POST['deactive_account'])) {
     $res = $stmt->get_result();
     $hash = $res->fetch_assoc()['password'] ?? null;
 
-    if ($hash && password_verify($_pwd, $hash)) {
-        $profile_id = (int)$current_user->id;
+    if ($hash && $_pwd && password_verify($_pwd, $hash)) {
         $today = date("Y-m-d H:i:s");
 
-        $stmt = $conn->prepare("UPDATE users SET deactive = ? WHERE id = ?");
-        $stmt->bind_param("si", $today, $profile_id);
+        $stmt = $conn->prepare("UPDATE users SET deactive = ? WHERE id = ? AND deactive IS NULL");
+        $stmt->bind_param("si", $today, $userid);
 
         if ($stmt->execute()) {
             logout();
-            header('Location: /index.php');
+            echo json_encode(['success' => true, 'url' => '/list.php?status=logout']);
             exit;
         } else {
-            exit($stmt->error);
+            echo json_encode(['success' => false, 'message' => ErrorRegistry::get('db', 'query_fail')]);
+            exit;
         }
     } else {
-        exit('Bad password.');
+        echo json_encode(['success' => false, 'message' => 'Incorrect password.']);
+        exit;
     }
 }
 ?>

@@ -538,7 +538,8 @@
                     $next = $next.next();
                 }
 
-                $comment.find('.comment-body, [data-testid="gr8-comment-divider"], .comment-error').slideToggle('fast');
+                $comment.find('.comment-body, .comment-error').slideToggle('fast');
+                $comment.find('.comment-username').toggleClass('w3-hide');
                 $comment.find('.comment-profile-picture img').animate({width: collapsed ? '25px' : '50px', height: collapsed ? '25px' : '50px'}, 'fast');
             }
         });
@@ -563,7 +564,11 @@
             if(btn.hasClass('edit')) {
                 comment_button.show();
                 preview_button.hide();
-            } else if(btn.hasClass('preview') && !btn.hasClass('w3-disabled')) {
+            } else if(btn.hasClass('preview')) {
+                if(!comment_box || btn.hasClass('w3-disabled')) {
+                    return;
+                }
+
                 if($.trim(comment_box) === PREVIEW_TEXT) {
                     preview_button.show();
                     comment_button.hide();

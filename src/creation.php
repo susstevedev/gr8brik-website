@@ -338,70 +338,72 @@
         </figure>
 
         <div class="w3-container w3-margin">
-            <?php if ($data['comments_enabled'] && $loggedin && isset($current_user) && $current_user->verify_token === null) { ?>
-                <div id="comment-view-toggle" class="w3-col s12 w3-margin-bottom w3-bar">
-                    <button class="edit w3-bar-item w3-btn w3-white w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-grey">Edit</button>
-                    <button class="preview w3-bar-item w3-btn w3-white w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-grey">Preview</button>
-                </div>
-
-                <div id="comment-form" class="w3-half w3-row w3-display-container">
-                    <div class="w3-left xw3-margin-right" id="comment-profile-picture">
-                        <img class="w3-round w3-card-2" width="50px" height="50px" src="<?php echo $current_user->profile->picture_small ?>">
+            <?php if ($data['comments_enabled']) : ?>
+                <?php if($loggedin && isset($current_user) && $current_user->verify_token === null) : ?>
+                    <div id="comment-view-toggle" class="w3-col s12 w3-margin-bottom w3-bar">
+                        <button class="edit w3-bar-item w3-btn w3-white w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-grey">Edit</button>
+                        <button class="preview w3-bar-item w3-btn w3-white w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-grey">Preview</button>
                     </div>
 
-                    <div class="w3-hide-small w3-left xw3-margin-right">
-                        <i class="w3-large w3-text-white fa fa-play fa-rotate-180"></i>
-                    </div>
+                    <div id="comment-form" class="w3-half w3-row w3-display-container">
+                        <div class="w3-left xw3-margin-right" id="comment-profile-picture">
+                            <img class="w3-round w3-card-2" width="50px" height="50px" src="<?php echo $current_user->profile->picture_small ?>">
+                        </div>
 
-                    <div id="post" class="w3-threequarter">
-                        <div class="w3-block">
-                            <textarea name="comment-box" id="comment-box" class="w3-input w3-round w3-hover-shadow w3-border w3-border-blue" placeholder="Add a comment... (@username mentions someone, Markdown supported)" required></textarea>
+                        <div class="w3-hide-small w3-left xw3-margin-right">
+                            <i class="w3-large w3-text-white fa fa-play fa-rotate-180"></i>
+                        </div>
+
+                        <div id="post" class="w3-threequarter">
+                            <div class="w3-block">
+                                <textarea name="comment-box" id="comment-box" class="w3-input w3-round w3-hover-shadow w3-border w3-border-blue" placeholder="Add a comment... (@username mentions someone, Markdown supported)" required></textarea>
+                            </div>
+                        </div>
+
+                        <article class="comment-preview w3-rest gr8-theme w3-card-2 w3-padding-small w3-round w3-border w3-border-grey">
+                            <header class="w3-padding-bottom">
+                                <b>
+                                    <a href="/@<?php echo urlencode($current_user->username) ?>" class="username <?php echo $current_user->admin ? 'w3-text-red w3-hover-text-yellow' : ''; ?>"><?php echo $current_user->username ?></a>
+                                </b>
+
+                                <span class="w3-mobile w3-right">
+                                    <span class="date">1 minute ago</span> - <span class="votes"><span class="count">0</span> favorites</span>
+                                </span>
+                            </header>
+
+                            <span class="text"></span>
+                        </article>
+
+                        <div class="w3-col s12 w3-margin-top">
+                            <button id="post-comment" type="submit" class="comment-button w3-btn w3-blue w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-indigo">
+                                <span id="comment-btn-text"><i class="fa fa-paper-plane-o" aria-hidden="true"></i> Post comment</span>
+                            </button>
+
+                            <button id="attach-image" data-feature="attach-image" data-file-selector=".attach-upload[data-type='comment'] input[name='imagefile']" data-textarea="#comment-box" class="comment-button w3-btn w3-white w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-grey">
+                                <span id="attach-image-btn-text"><i class="fa fa-image" aria-hidden="true"></i> Add attachment</span>
+                            </button>
                         </div>
                     </div>
 
-                    <article class="comment-preview w3-rest gr8-theme w3-card-2 w3-padding-small w3-round w3-border w3-border-grey">
-                        <header class="w3-padding-bottom">
-                            <b>
-                                <a href="/@<?php echo urlencode($current_user->username) ?>" class="username <?php echo $current_user->admin ? 'w3-text-red w3-hover-text-yellow' : ''; ?>"><?php echo $current_user->username ?></a>
-                            </b>
-
-                            <span class="w3-mobile w3-right">
-                                <span class="date">1 minute ago</span> - <span class="votes"><span class="count">0</span> favorites</span>
-                            </span>
-                        </header>
-
-                        <span class="text"></span>
-                    </article>
-
-                    <div class="w3-col s12 w3-margin-top">
-                        <button id="post-comment" type="submit" class="comment-button w3-btn w3-blue w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-indigo">
-                            <span id="comment-btn-text"><i class="fa fa-paper-plane-o" aria-hidden="true"></i> Post comment</span>
-                        </button>
-
-                        <button id="attach-image" data-feature="attach-image" data-file-selector=".attach-upload[data-type='comment'] input[name='imagefile']" data-textarea="#comment-box" class="comment-button w3-btn w3-white w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-grey">
-                            <span id="attach-image-btn-text"><i class="fa fa-image" aria-hidden="true"></i> Add attachment</span>
-                        </button>
+                    <form class="attach-upload w3-hide" data-type="comment" method="post" action="">
+                        <input type="file" name="imagefile">
+                    </form>
+                <?php elseif($loggedin && isset($current_user) && $current_user->verify_token !== null): ?>
+                    <div class="gr8-theme w3-card-2 w3-light-grey w3-border w3-padding" style="width:65%">
+                        <b>Verify your account to comment</b>
+                        <p>An email was sent to your inbox. If you did not receive an email, contact us.</p>
+                    </div><br />
+                <?php elseif(!$loggedin): ?>
+                    <div>
+                        <a href="/acc/login" class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-indigo"><i class="fa fa-paper-plane-o" aria-hidden="true"></i> Login to post comments</a>
                     </div>
-                </div>
-
-                <form class="attach-upload w3-hide" data-type="comment" method="post" action="">
-                    <input type="file" name="imagefile">
-                </form>
-            <?php } else if($loggedin && isset($current_user) && $current_user->verify_token !== null) { ?>
-                <div class="gr8-theme w3-card-2 w3-light-grey w3-border w3-padding" style="width:65%">
-                    <b>Verify your account to comment</b>
-                    <p>An email was sent to your inbox. If you did not receive an email, contact us.</p>
-                </div><br />
-            <?php } else if(!$data['comments_enabled'] && $loggedin) { ?>
+                <?php endif; ?>
+            <?php elseif(!$data['comments_enabled']) : ?>
                 <div class="gr8-theme w3-card-2 w3-light-grey w3-border w3-padding" style="width:65%">
                     <b>Comments disabled</b>
                     <p>The commenting feature on this Creation is disabled.</p>
                 </div><br />
-            <?php } else { ?>
-                <div>
-                    <a href="/acc/login" class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-indigo"><i class="fa fa-paper-plane-o" aria-hidden="true"></i> Login to post comments</a>
-                </div>
-            <?php } ?>
+            <?php endif; ?>
         </div>
     </main>
 
@@ -478,25 +480,36 @@
                                 <i class="w3-large w3-text-white fa fa-play fa-rotate-180"></i>
                             </div>
 
+                            <div class="comment-username w3-hide w3-col" style="width: <?php echo max(40, 60 - ($depth * 2)); ?>%;">
+                                <span class="<?php echo $comment['votes'] >= 100 ? 'w3-orange' : 'gr8-theme w3-light-grey' ?> w3-card-2 w3-padding-small w3-round w3-border w3-border-grey">
+                                    <b class="username <?php echo $comment['user']['admin'] ? 'w3-text-red' : null ?>"><?php echo $comment['user']['name'] ?></b>
+                                    <time class="date" title="<?php echo $comment['date'] ?>" datetime="<?php echo $comment['date'] ?>"><?php echo $comment['date'] ?></time>
+                                    <time class="edited-at" title="<?php echo $comment['edited_at'] ?>" datetime="<?php echo $comment['edited_at'] ?>"><?php echo !empty($comment['edited_at']) ? '(edited)' : null ?></time>
+                                </span>
+                            </div>
+
                             <div class="comment-body w3-col" style="width: <?php echo max(40, 60 - ($depth * 2)); ?>%;">
                                 <article class="<?php echo $comment['votes'] >= 100 ? 'w3-orange' : 'gr8-theme w3-light-grey' ?> w3-card-2 w3-padding-small w3-round w3-border w3-border-grey">
                                     <header class="w3-padding-bottom">
-                                        <b class="<?php echo $comment['user']['admin'] ? 'w3-text-red' : null ?>">
+                                        <b class="username <?php echo $comment['user']['admin'] ? 'w3-text-red' : null ?>">
                                             <?php if (!$comment['user']['removed']) { ?>
-                                                <a href="/@<?php echo urlencode($comment['user']['name']) ?>" class="user-mention" data-username="<?php echo $comment['user']['name'] ?>">
+                                                <a href="/@<?php echo urlencode($comment['user']['name']) ?>" class="user-mention" data-userid="<?php echo $comment['user']['id'] ?>">
                                             <?php } ?>
                                             <?php echo $comment['user']['name'] ?>
-                                            <?php echo $comment['user']['verified'] ? "<i class='fa fa-check-circle w3-text-blue' title='This user has been verified as offical & trusted' aria-hidden='true'></i>" : null ?>
-                                            <?php echo $comment['user']['private'] ? "<i class='fa fa-lock w3-text-yellow' title='This user\'s profile has been privated. You can only view public contibutions if you follow them.' aria-hidden='true'></i>" : null ?>
                                             <?php if (!$comment['user']['removed']) { ?>
                                                 </a>
                                             <?php } ?>
                                         </b>
 
+                                        <span class="badges">
+                                            <?php echo $comment['user']['verified'] ? "<i class='fa fa-check-circle' title='This user has been verified as offical & trusted' aria-hidden='true'></i>" : null ?>
+                                            <?php echo $comment['user']['private'] ? "<i class='fa fa-lock' title='This user\'s profile has been privated. You can only view public contibutions if you follow them.' aria-hidden='true'></i>" : null ?>
+                                        </span>
+
                                         <span class="w3-mobile w3-right">
                                             <?php echo ($comment['user']['is_op'] ?? false) ? '<b class="is-op" title="Original Poster">OP</b> - ' : '' ?>
                                             <time class="date" title="<?php echo $comment['date'] ?>" datetime="<?php echo $comment['date'] ?>"><?php echo $comment['date'] ?></time>
-                                            <time class="edited-at" title="<?php echo $comment['edited_at'] ?>" datetime="<?php echo $comment['edited_at'] ?>"><?php echo !empty($comment['edited_at']) ? '(edited)' : null ?></time> -
+                                            <time class="edited-at" title="<?php echo $comment['edited_at'] ?>" datetime="<?php echo $comment['edited_at'] ?>"><?php echo $comment['edited_at'] ? '(edited)' : null ?></time> -
                                             <span class="votes"><span class="count"><?php echo $comment['votes'] ?></span> favorites</span>
                                         </span>
                                     </header>

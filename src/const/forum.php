@@ -1,6 +1,6 @@
 <?php
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
-require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/profile.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/const/profile.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/notifications.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . "/const/utils/time.php";
 require_once $_SERVER['DOCUMENT_ROOT'] . "/const/toMarkdown.php";
@@ -106,7 +106,7 @@ function getreplies($post_id, $page) {
     $blocked = [];
 
     $stmt = $conn->prepare(
-        "SELECT t.id, t.parent, t.content, t.timestamp, t.edited, u.id AS userid, u.username, u.admin AS user_admin, p.picture, p.verified_badge
+        "SELECT t.id, t.parent, t.content, t.timestamp, t.edited, u.id AS userid, u.username, u.admin AS user_admin, u.email AS user_email, p.picture, p.verified_badge, p.private_profile
         FROM {$dbf}.messages t
         LEFT JOIN {$dbu}.users u
         ON u.id = t.userid

@@ -109,12 +109,12 @@ import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawCondit
                     if (!response.ok) {
                         throw new Error(`Server returned the error ${response.statusText}`);
                     }
-                    return response.text();
+                    return response.json();
                 })
                 .then(viewer_sess => {
                     try {
-                        window.viewer_sess = viewer_sess;
-                        return viewer_sess;
+                        window.viewer_sess = viewer_sess.auth;
+                        return viewer_sess.auth;
                     } catch (error) {
                         throw new Error(response);
                     }

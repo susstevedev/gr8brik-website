@@ -1,6 +1,6 @@
 <?php
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
-require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/profile.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/const/profile.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/const/utils/numbers.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/const/utils/time.php';
 
@@ -25,7 +25,6 @@ if(isset($data) && !$data['success'] && !empty($data['message'])) {
 }
 
 if(isset($data) && isset($data['userid'])) {
-	$_GET['id'] = $data['userid'];
     $profile_id = (int)$data['userid'];
 }
 
@@ -35,7 +34,7 @@ if (isset($_POST['follow'])) {
     $p_data = $interactions->followUser($profile_id);
     $error_title = $p_data['title'] ?? 'Follow';
 
-    if($data['success']) {
+    if($p_data['success']) {
         header("HTTP/1.0 200 OK");
         $message = $p_data['message'] ?? 'Successful';
         header('refresh:3');
@@ -221,7 +220,7 @@ if(isset($_POST['unban-submit'])) {
         <div class="message w3-padding w3-round w3-card-2 w3-light-grey w3-bottom"><?php echo $message ?></div><br /><br />
     <?php } ?>
 
-    <div class="w3-navbar w3-top w3-row w3-margin-top w3-center" style="flex-direction:row;">
+    <div class="w3-navbar w3-top w3-row w3-margin-bottom w3-center" style="flex-direction:row;">
         <a class='w3-button w3-light-grey w3-col m2 w3-hover-blue w3-border w3-border-grey w3-padding-small w3-card-2' onclick="openTab('creationstab')">Creations</a>
         <a class='w3-button w3-light-grey w3-col m2 w3-hover-blue w3-border w3-border-grey w3-padding-small w3-card-2' onclick="openTab('poststab')">Posts</a>
         <a class='w3-button w3-light-grey w3-col m2 w3-hover-blue w3-border w3-border-grey w3-padding-small w3-card-2' onclick="openTab('commentstab')">Comments</a>
@@ -268,7 +267,7 @@ if(isset($_POST['unban-submit'])) {
         </span><br />
 
         <span id="joined-wrapper">
-            Became a member <?php echo time_ago($data['age']) ?>
+            Became a member <?php echo $data['created_formatted'] ?>
         </span>
         
         <?php if(!empty($data['twitter'])) { ?>
@@ -511,7 +510,7 @@ if(isset($_POST['unban-submit'])) {
                             <a class='link-name' href=''>
                                 <h4 class='text'></h4>
                             </a>
-                            <span><a class='user' href='/user/'></a> created <span class='time'></span></span>
+                            <span><a class='user' href='/users/'></a> created <span class='time'></span></span>
                         </div>
                     </div>
                 </template>
@@ -528,7 +527,7 @@ if(isset($_POST['unban-submit'])) {
                             <a class='link-name' href=''>
                                 <h4 class='text'></h4>
                             </a>
-                            <span><a class='user' href='/user/'></a> replied to <a class='title' href=''></a> <span class='time'></span></span>
+                            <span><a class='user' href='/users/'></a> replied to <a class='title' href=''></a> <span class='time'></span></span>
                         </div>
                     </div>
                 </template>
