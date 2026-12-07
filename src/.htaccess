@@ -39,8 +39,8 @@ RewriteRule ^acc/delete/(.*)/?$ /acc/deactivate?user=$1 [QSA,L]
 
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME}\.php -f
-# RewriteRule ^(.*)/?$ $1.php [QSA,L]
-RewriteRule ^(.*)$ $1.php [QSA,L]
+# RewriteRule ^(.*)$ $1.php [QSA,L]
+RewriteRule ^(.*)/?$ $1.php [QSA,L]
 
 Redirect 301 /github https://github.com/susstevedev/gr8brik-new
 RewriteRule ^sitemap.xml /sitemap2.php [QSA,L]

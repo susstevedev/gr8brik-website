@@ -1,42 +1,22 @@
 <?php
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
-if(!loggedin() || !isset($current_user)) {
+
+if(!loggedin()) {
     header('Location:login.php');
 }
 ?>
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
-"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
-<head>
-    <title>Social</title>
-    <?php include '../header.php' ?>
-</head>
-<body class="w3-light-blue w3-container">
 
-    <?php 
-        include '../navbar.php';
-        include 'panel.php';
-    ?>
+<?php
+    $pageTitle = 'Social';
+    $pageDesc = 'View who you follow and who follows you';
+    $pageCanonical = APP_URL . '/acc/following/';
+    $pageScripts = ['/lib/account_following.js'];
 
-    <script>
-        $(document).ready(function() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const page = urlParams.get('p');
-
-            window.updateTab = function(tab) {
-                let button = document.querySelector('[data-testid=' + tab + ']');
-                openTab(tab, button);
-                urlParams.set('p', tab);
-                window.history.pushState({}, '', window.location.pathname + '?' + urlParams);
-            }
-
-            if(page === null) {
-                updateTab('followingtab');
-            } else {
-                updateTab(page);
-            }
-        });
-    </script>
+    require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';
+ 
+    include '../navbar.php';
+    include 'panel.php';
+?>
 
     <div class="message w3-padding-small w3-round-small w3-card-2 w3-yellow w3-text-black">
         <p>Some accounts may not appear here.</p>
