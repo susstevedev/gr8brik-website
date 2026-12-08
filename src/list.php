@@ -349,7 +349,7 @@ if (isset($_GET['feature_v3'])) {
 
                 <!-- new ui because old one got boring -->
                 <div class="w3-col l3 m6 s12 w3-margin-bottom">
-                    <div class="gr8-theme w3-card-2 w3-light-grey w3-padding creation-card w3-padding w3-round">
+                    <div class="gr8-theme w3-card-2 w3-light-grey creation-card w3-padding w3-round">
                         <a href="/creations/<?= $row['id']; ?>" class="creation-link">
                             <img src="<?= !empty($thumb) ? $thumb : '/img/no_image.png'; ?>" loading="lazy" class="cre-image w3-hover-opacity w3-card-2 w3-grey w3-round w3-border w3-border-light-grey creation-thumbnail" alt="<?= htmlspecialchars($truncatedName); ?>">
                             <h4 class="creation-title"><?= htmlspecialchars($truncatedName); ?></h4>

@@ -25,7 +25,8 @@ $(document).ready(function() {
         url: '/list.php',
         type: 'GET',
         data: {
-            feature_v3: true
+            feature_v3: true,
+            max: 6
         },
         dataType: 'json',
         success: function(res) {
@@ -36,14 +37,14 @@ $(document).ready(function() {
                 let $clone = $($('#gr8-creation-template').html());
 
                 $clone.find(".creation-title").text(r.title);
-                $clone.find(".creation-link").attr("href", "/build/" + r.model_id);
-                $clone.find(".meta-author a").append(r.username);
-                $clone.find(".meta-author a").attr("href", "/@" + r.username);
+                $clone.find(".creation-link").attr("href", "/creations/" + r.creId);
+                $clone.find(".meta-author a").append(r.user.name);
+                $clone.find(".meta-author a").attr("href", "/@" + r.user.name);
                 $clone.find(".meta-author span").text(r.date);
                 $clone.find(".creation-thumbnail").attr("src", r.thumb);
-                $clone.find(".views").append(r.views + ' views');
-                $clone.find(".favs").append(r.likes + ' favorites');
-                $clone.find(".comments").append(r.comments + ' comments');
+                $clone.find(".views").append(r.stats.views + ' views');
+                $clone.find(".favs").append(r.stats.likes + ' favorites');
+                $clone.find(".comments").append(r.stats.comments + ' comments');
 
                 elm.append($clone);
             });

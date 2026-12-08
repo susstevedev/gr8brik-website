@@ -47,17 +47,23 @@ if(isset($_GET['image']) && isset($_GET['creId'])) {
 
     $res = creation_image($id);
 
-    if($res->success === true) {
-        $mime = $res->mime ?? 'image/png';
-        $path = $res->path ?? null;
+    if($res) {
+        $success = $res->success ?? false;
+        $http = $res->http ?? 200;
 
-        header("Content-Type: " . $mime);
-        echo file_get_contents($path);
-        exit;
-    } else {
-        header('Content-Type: text/plain');
-        echo $res->message ?? 'An error occured while receiving the image';
-        exit;
+        if($success === true) {
+            $mime = $res->mime ?? 'image/png';
+            $path = $res->path ?? null;
+
+            header("Content-Type: " . $mime);
+            http_response_code($http);
+            echo file_get_contents($path);
+            exit;
+        } else {
+            header('Content-Type: text/plain');
+            http_response_code($http);
+            exit;
+        }
     }
 }
 

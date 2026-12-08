@@ -68,13 +68,16 @@
 
     <div class="container">
         <h2>Featured Creations</h2>
-        <span aria-busy="true" id="featured-builds-loader"><img src="/img/loading.gif" width="25px" height="25px" /></span>
+        <span aria-busy="true" id="featured-builds-loader">
+            <img src="/img/loading.gif" width="25px" height="25px" />
+        </span>
+
         <span id="featured-builds" class="w3-row-padding" style="display: none;">
             <template id="gr8-creation-template">
-                <div class="w3-col l4 m6 s12 w3-margin-bottom">
-                    <div class="gr8-theme liked w3-card-2 w3-light-grey w3-padding creation-card">
+                <div class="w3-col l3 m6 s12 w3-margin-bottom">
+                    <div class="gr8-theme liked w3-card-2 w3-light-grey w3-padding w3-round creation-card">
                         <a href="/build/" class="creation-link">
-                            <img src="" loading="lazy" class="cre-image w3-hover-opacity w3-card-2 w3-grey creation-thumbnail">
+                            <img src="" loading="lazy" class="cre-image w3-hover-opacity w3-card-2 w3-grey w3-round w3-border w3-border-light-grey creation-thumbnail">
                             <h4 class="creation-title"></h4>
                         </a>
                         <div class="creation-meta">
@@ -86,6 +89,7 @@
                                 <span class="views"><i class="fa fa-eye"></i> </span> •
                                 <span class="favs"><i class="fa fa-star"></i> </span> •
                                 <span class="comments"><i class="fa fa-comments"></i> </span>
+                                <span class="filesize w3-right"> </span>
                             </div>
                         </div>
                     </div>

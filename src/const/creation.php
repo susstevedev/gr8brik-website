@@ -514,9 +514,8 @@ function creation_image($id) {
     $row = $result->fetch_assoc();
 
     if (!$row) {
-        http_response_code(404);
         $res->success = false;
-        $res->message = ErrorRegistry::get('creation', 'not_found');
+        $res->http = 404;
         return $res;
     }
 
@@ -526,18 +525,16 @@ function creation_image($id) {
 
     if ($row['removed'] === 1) {
         if(!$is_admin) {
-            http_response_code(404);
             $res->success = false;
-            $res->message = ErrorRegistry::get('creation', 'not_found');
+            $res->http = 403;
             return $res;
         }
     }
 
     if ($row['visibility'] === 'private') {
         if (!$is_admin && !$is_owner) {
-            http_response_code(404);
             $res->success = false;
-            $res->message = ErrorRegistry::get('creation', 'not_found');
+            $res->http = 401;
             return $res;
         }
     }
@@ -546,16 +543,15 @@ function creation_image($id) {
     $path = realpath($_SERVER['DOCUMENT_ROOT'] . $row['screenshot']);
 
     if(!file_exists($path)) {
-        http_response_code(404);
         $res->success = false;
-        $res->message = ErrorRegistry::get('creation', 'not_found');
+        $res->http = 404;
         return $res;
     }
 
     $mime = $finfo->file($path);
-    http_response_code(200);
 
     $res->success = true;
+    $res->http = 200;
     $res->mime = $mime;
     $res->path = $path;
     return $res;
