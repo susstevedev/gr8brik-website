@@ -26,6 +26,7 @@ if (isset($_POST['accept'])) {
         $content_id = $row['reportable_id'];
         $content_type = $row['reportable_type'];
         $destruct = isset($_POST['permadelete']) ? $_POST['permadelete'] : 0;
+        $destruct_wipe = isset($_POST['permadelete_wipe']) ? $_POST['permadelete_wipe'] : 0;
 
         switch ($content_type):
             case 'creation':
@@ -92,7 +93,7 @@ if (isset($_POST['accept'])) {
                     if($destruct) {
                         require_once $_SERVER['DOCUMENT_ROOT'] . '/const/utils/cleanup.php';
                         $cleaner = new Cleaner(Database::get(DB_NAME), Database::get(DB_NAME2), Database::get(DB_NAME3));
-                        $cleaner->delete_inactive_users($content_id, true, true);
+                        $cleaner->delete_inactive_users($content_id, true, true, false, $destruct_wipe);
                     }
 
                     $stmt_del = $conn->prepare("DELETE FROM reports WHERE reportable_id = ?");
@@ -306,7 +307,9 @@ if (isset($_POST['deny'])) {
                         <?php if($group['reported_type'] === 'profile') { ?>
                             <input type="checkbox" class="w3-check" id="permadelete" name="permadelete" value="1">
                             <label for="permadelete">Perma delete account (will also blacklist the email)</label><br />
-                        <?php } ?>
+                            <input type="checkbox" class="w3-check" id="permadelete_wipe" name="permadelete_wipe" value="1">
+                            <label for="permadelete_wipe">Hard delete all contents of account permanently</label><br />
+                        <?php } ?><br />
 
                         <input type='submit' value='Keep <?php echo $group['reported_type_string'] ?>' name='deny' class='w3-btn w3-red w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-pink'>
                         <input type='submit' value='Remove <?php echo $group['reported_type_string'] ?>' name='accept' class='w3-btn w3-blue w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-indigo'>

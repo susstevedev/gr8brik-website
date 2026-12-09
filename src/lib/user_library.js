@@ -89,6 +89,7 @@
                         let $clone = $($('#gr8-edit-template').html());
                         let title = res.title;
                         let about = res.description;
+                        let tags = res.tags;
 
                         $clone.find("form").attr('data-id', id);
                         $clone.find("#title").val(title);
@@ -102,9 +103,28 @@
 
                         if(res.legacy === true) {
                             $clone.find("#legacy-warning").removeClass('w3-hide');
-                            $clone.find("#title").attr('disabled', true);
-                            $clone.find("#title").addClass('w3-disabled');
+                            $clone.find("#title").addClass('w3-disabled').attr('disabled', true);
                             $clone.find("#modeler-open").remove();
+                        }
+
+                        if(res.is_removed === true) {
+                            $clone.find("#deleted-warning").removeClass('w3-hide');
+
+                            $clone.find("#title").addClass('w3-disabled').attr('disabled', true);
+                            $clone.find("#about").addClass('w3-disabled').attr('disabled', true);
+
+                            $clone.find("#visibility").addClass('w3-disabled').attr('disabled', true);
+
+                            $clone.find("#can_edit").addClass('w3-disabled').attr('disabled', true);
+                            $clone.find("#comments_enabled").addClass('w3-disabled').attr('disabled', true);
+
+                            $clone.find("label[for='comments_enabled']").addClass('w3-disabled').attr('disabled', true);
+                            $clone.find("label[for='can_edit']").addClass('w3-disabled').attr('disabled', true);
+
+                            $clone.find("#tag-input").addClass('w3-disabled').attr('disabled', true);
+
+                            $clone.find("#modeler-open").remove();
+                            $clone.find("#viewer-open").remove();
                         }
 
                         if(res.visibility === 'private') {
@@ -113,6 +133,51 @@
 
                         $('body').append($clone);
                         window.mode();
+
+                        function renderTags() {
+                            $('#tag-pills').empty();
+
+                            $.each(tags, function(index, tag) {
+                                var $pill = $('<span></span>').css({
+                                        background: '#eee',
+                                        padding: '3px 8px',
+                                        marginRight: '5px',
+                                        borderRadius: '3px',
+                                        border: '1px #ddd solid'
+                                    }).text(tag);
+
+                                if(!res.is_removed) {
+                                    var $removeBtn = $('<b>&times;</b>').css('cursor', 'pointer').attr('data-index', index).addClass('remove-tag');
+                                    $pill.append($removeBtn);
+                                }
+
+                                $('#tag-pills').append($pill);
+                            });
+
+                            $('#hidden-tags').val(JSON.stringify(tags));
+                        }
+                        renderTags();
+
+                        $('#tag-input').on('keydown', function(e) {
+                            if (e.key === 'Enter' || e.key === ',') {
+                                e.preventDefault();
+                                var val = $.trim($(this).val()).toLowerCase();
+
+                                if (val && $.inArray(val, tags) === -1) {
+                                    tags.push(val);
+                                    renderTags();
+                                }
+                                $(this).val('');
+                            }
+                        });
+
+                        $('#tag-pills').on('click', '.remove-tag', function() {
+                            if(confirm('Are you sure you want to delete this tag?')) {
+                                var index = $(this).data('index');
+                                tags.splice(index, 1);
+                                renderTags();
+                            }
+                        });
 
                         $("#edit-creation-form #edit-confirm").on("click", function(e) {
                             e.preventDefault();
@@ -125,6 +190,7 @@
                                 visibility: $("#edit-creation-form #visibility").val(),
                                 can_edit: $('#edit-creation-form #can_edit').is(':checked'),
                                 comments_enabled: $('#edit-creation-form #comments_enabled').is(':checked'),
+                                tags: tags,
                             };
 
                             $.ajax({

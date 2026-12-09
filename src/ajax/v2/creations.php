@@ -54,8 +54,9 @@ if (isset($_POST['save_build_v2'])) {
     $build_id = $_POST['build_id'] ?: null;
     $screenshot_data = $_POST['screenshot'] ?: null;
     $can_edit = $_POST['can_edit'] ?: 0;
+    $enable_comments = $_POST['enable_comments'] ?: 0;
 
-    echo json_encode(save_creation($build_id, $name, $desc, $modelJson, $visible, $screenshot_data, $can_edit));
+    echo json_encode(save_creation($build_id, $name, $desc, $modelJson, $visible, $screenshot_data, $can_edit, $enable_comments));
     exit;
 }
 

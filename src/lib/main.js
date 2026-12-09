@@ -86,6 +86,30 @@ $(document).ready(function() {
         }
     }
 
+    window.prefetched = new Set();
+
+    document.addEventListener('pointerenter', function (e) {
+        var anchor = e.target.closest('a[href]');
+        if (!anchor) {
+            return false;
+        }
+
+        var url = new URL(anchor.href);
+
+        if (url.origin === window.location.origin && url.pathname !== window.location.pathname) {
+            if (!prefetched.has(url.href)) {
+                return false;
+            }
+
+            prefetched.add(url.href);
+
+            var link = document.createElement('link');
+            link.rel = 'prefetch';
+            link.href = url.href;
+            document.head.appendChild(link);
+        }
+    }, true); //pointerenter does not bubble
+
     window.loadFeaturedCreations = function() {
         $.ajax({
             url: '/list.php',

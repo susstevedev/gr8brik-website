@@ -13,33 +13,33 @@ $conn2 = Database::get(DB_NAME);
 /**
  * Validate creation json
  */
-function valid_json_creation(array $decoded_json): bool {
+function valid_json_creation(array $decoded_json): bool|array {
     if ($decoded_json === null || json_last_error() !== JSON_ERROR_NONE) {
-        return false;
+        return ['error' => 'Empty JSON'];
     }
 
     if(!isset($decoded_json['metadata'])) {
-        return false;
+        return ['error' => 'Empty metadata array'];
     }
 
     if(!isset($decoded_json['camera'])) {
-        return false;
+        return ['error' => 'Empty camera'];
     }
 
     if(!isset($decoded_json['camera']['x']) || !isset($decoded_json['camera']['y']) || !isset($decoded_json['camera']['z'])) {
-        return false;
+        return ['error' => 'Bad camera'];
     }
 
     if(!isset($decoded_json['metadata']['file_version'])) {
-        return false;
+        return ['error' => 'Empty file version'];;
     }
 
-    if(!is_int($decoded_json['metadata']['file_version']) || $decoded_json['metadata']['file_version'] < 1.2) {
-        return false;
+    if(!(int)$decoded_json['metadata']['file_version'] < 1.2) {
+        return ['error' => 'Bad file version'];
     }
 
     if(!isset($decoded_json['blocks'])) {
-        return false;
+        return ['error' => 'Empty parts array'];
     }
 
     return true;
@@ -48,7 +48,7 @@ function valid_json_creation(array $decoded_json): bool {
 /**
  * Save creation to database
  */
-function save_creation($build_id, $name, $desc, $modelJson, $visible, $screenshot_data, $can_edit) {
+function save_creation($build_id, $name, $desc, $modelJson, $visible, $screenshot_data, ?bool $can_edit = true, ?bool $enable_comments = true) {
     global $current_user, $conn, $conn2;
 
     if (!loggedin() || !isset($current_user)) {
@@ -70,14 +70,16 @@ function save_creation($build_id, $name, $desc, $modelJson, $visible, $screensho
     $visible = $visible ?: null;
     $build_id = $build_id ?: null;
     $can_edit = $can_edit ?: 0;
+    $enable_comments = $enable_comments ?: 0;
 
     $modelJson = $modelJson ?: null;
     $screenshot_data = $screenshot_data ?: null;
     $decoded_json = json_decode($modelJson, true);
+    $json_valid = valid_json_creation($decoded_json);
 
-    if(!valid_json_creation($decoded_json)) {
+    if(!$json_valid) {
         http_response_code(400);
-        return ['error' => ErrorRegistry::get('creation', 'format_invalid')];
+        return ['error' => ErrorRegistry::get('creation', 'format_invalid'), 'jsonError' => $json_valid];
     }
 
     if (!$visible || !in_array($visible, ['public', 'unlisted', 'private'], true)) {
@@ -101,7 +103,7 @@ function save_creation($build_id, $name, $desc, $modelJson, $visible, $screensho
             return ['error' => ErrorRegistry::get('creation', 'not_found')];
         }
 
-        $stmt = $conn->prepare("SELECT id, num_id, user, model, screenshot, size FROM model WHERE id = ? AND user = ? LIMIT 1");
+        $stmt = $conn->prepare("SELECT id, pub_id, user, model, screenshot, size FROM model WHERE id = ? AND user = ? LIMIT 1");
 
         if (!$stmt) {
             http_response_code(500);
@@ -122,42 +124,58 @@ function save_creation($build_id, $name, $desc, $modelJson, $visible, $screensho
         }
     }
 
-    $db_files_path = '/cre/';
+    $db_json_path = '/cre/json/';
+    $db_thumbnail_path = '/cre/image/';
+    $file_id = $name_trim . '_' . bin2hex(random_bytes(16));
+    $old_file_size = 0;
 
-    if ($updating) {
-        $num_id = $existing['num_id'] ?? $existing['id'];
-        $file_name = ".." . $existing['model'];
-        $db_file_name = $existing['model'];
+    switch ($updating) {
+        case true:
+            $file_name = $_SERVER['DOCUMENT_ROOT'] . $existing['model'];
+            $db_file_name = $existing['model'];
+            $old_file_size = (int)$existing['size'];
 
-        $old_file_size = (int)$existing['size'];
-
-        if (!empty($existing['screenshot'])) {
-            $screenshot_path = ".." . $existing['screenshot'];
-            $db_screenshot = $existing['screenshot'];
-        } else {
-            $db_screenshot = $db_files_path . $num_id . ".webp";
-            $screenshot_path = '../' . $db_screenshot;
-        }
-    } else {
-        $num_id = random_url_safe();
-        $file_id = $name_trim . '_' . $num_id;
-        $old_file_size = 0;
-
-        $db_file_name = $db_files_path . $file_id . ".json";
-        $file_name = '../' . $db_file_name;
-        $db_screenshot = $db_files_path . $file_id . ".webp";
-        $screenshot_path = '../' . $db_screenshot;
-
-        if (!is_dir('../' . $db_files_path)) {
-            if(!mkdir('../' . $db_files_path)) {
-                http_response_code(500);
-                return ['error' => ErrorRegistry::get('creation', 'save_fail')];
+            if (!empty($existing['screenshot'])) {
+                $screenshot_path = $_SERVER['DOCUMENT_ROOT'] . $existing['screenshot'];
+                $db_screenshot = $existing['screenshot'];
+            } else {
+                $db_screenshot = $db_thumbnail_path . $file_id . ".webp";
+                $screenshot_path = $_SERVER['DOCUMENT_ROOT'] . $db_screenshot;
             }
+
+            break;
+
+        case false:
+            $pub_id = random_url_safe();
+
+            $db_file_name = $db_json_path . $file_id . ".json";
+            $db_screenshot = $db_thumbnail_path . $file_id . ".webp";
+
+            $file_name = $_SERVER['DOCUMENT_ROOT'] . $db_file_name;
+            $screenshot_path = $_SERVER['DOCUMENT_ROOT'] . $db_screenshot;
+
+            break;
+        
+        default:
+            return;
+    }
+
+    if (!is_dir($_SERVER['DOCUMENT_ROOT'] . $db_json_path)) {
+        if(!mkdir($_SERVER['DOCUMENT_ROOT'] . $db_json_path)) {
+            http_response_code(500);
+            return ['error' => ErrorRegistry::get('creation', 'save_fail')];
+        }
+    }
+
+    if (!is_dir($_SERVER['DOCUMENT_ROOT'] . $db_thumbnail_path)) {
+        if(!mkdir($_SERVER['DOCUMENT_ROOT'] . $db_thumbnail_path)) {
+            http_response_code(500);
+            return ['error' => ErrorRegistry::get('creation', 'save_fail')];
         }
     }
 
     $db_file_size = strlen($modelJson);
-    $stmt = $conn->prepare("SELECT COALESCE(SUM(size), 0) AS total_used FROM model WHERE user = ? AND removed = 0");
+    $stmt = $conn->prepare("SELECT COALESCE(SUM(size), 0) AS total_used FROM model WHERE user = ?");
 
     if (!$stmt) {
         http_response_code(500);
@@ -228,7 +246,7 @@ function save_creation($build_id, $name, $desc, $modelJson, $visible, $screensho
     if ($updating) {
         $stmt = $conn->prepare(
             "UPDATE model SET
-            model = ?, description = ?, name = ?, size = ?, screenshot = ?, visibility = ?, can_edit = ?
+            model = ?, description = ?, name = ?, size = ?, screenshot = ?, visibility = ?, can_edit = ?, replies_enabled = ?
             WHERE id = ?
             AND user = ?"
         );
@@ -239,7 +257,7 @@ function save_creation($build_id, $name, $desc, $modelJson, $visible, $screensho
         }
 
         $stmt->bind_param(
-            "sssissiii",
+            "sssissiiii",
             $db_file_name,
             $desc,
             $name,
@@ -247,6 +265,7 @@ function save_creation($build_id, $name, $desc, $modelJson, $visible, $screensho
             $db_screenshot,
             $visible,
             $can_edit,
+            $enable_comments,
             $build_id,
             $user
         );
@@ -258,8 +277,8 @@ function save_creation($build_id, $name, $desc, $modelJson, $visible, $screensho
     } else {
         $stmt = $conn->prepare(
             "INSERT INTO model
-            (num_id, user, model, description, name, date, size, screenshot, visibility, can_edit)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            (pub_id, user, model, description, name, date, size, screenshot, visibility, can_edit, replies_enabled)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
 
         if (!$stmt) {
@@ -268,8 +287,8 @@ function save_creation($build_id, $name, $desc, $modelJson, $visible, $screensho
         }
 
         $stmt->bind_param(
-            "sissssissi",
-            $num_id,
+            "sissssissii",
+            $pub_id,
             $user,
             $db_file_name,
             $desc,
@@ -278,7 +297,8 @@ function save_creation($build_id, $name, $desc, $modelJson, $visible, $screensho
             $db_file_size,
             $db_screenshot,
             $visible,
-            $can_edit
+            $can_edit,
+            $enable_comments
         );
 
         if (!$stmt->execute()) {
@@ -289,8 +309,8 @@ function save_creation($build_id, $name, $desc, $modelJson, $visible, $screensho
         $build_id = $conn->insert_id;
     }
 
-    $url_view = $visible !== 'private' ? '/creation?id=' . $build_id : null;
-    $url_modeler = $can_edit ? '/modeler?build_id=' . $build_id : null;
+    $url_view = $visible !== 'private' ? ('/creation?id=' . $build_id) : null;
+    $url_modeler = $can_edit ? ('/modeler?build_id=' . $build_id) : null;
     $_SESSION['last_request'] = time();
     $stmt->close();
 
@@ -299,11 +319,11 @@ function save_creation($build_id, $name, $desc, $modelJson, $visible, $screensho
 	$notifications->subscribe($current_user->id, 'comment', $build_id);
 
     return [
-        'success' => $updating ? "Your creation was updated successfully!" : "Your creation was saved successfully!",
+        'success' => true,
         'message' => $updating ? "Your Creation was updated successfully!" : "Your Creation was saved successfully!",
         'creation' => [
             'id' => $build_id,
-            'num_id' => $num_id,
+            'pub_id' => $pub_id,
             'url' => $url_view,
             'name' => $name,
             'url_edit' => '/acc/creations?edit=' . $build_id,
@@ -319,20 +339,32 @@ function save_creation($build_id, $name, $desc, $modelJson, $visible, $screensho
     ];
 }
 
-function fetch_build($model_id, $csrf) {
+function fetch_build($model_id, $csrf, ?bool $pubId = false) {
     global $current_user, $conn, $conn2;
 
     if (empty($csrf) || !valid_csrf($csrf)) {
         return json_encode(["success" => false, "message" => ErrorRegistry::get('auth', 'bad_csrf')]);
     }
 
-    if (!is_numeric($model_id)) {
+    if ($pubId !== true && !is_numeric($model_id)) {
         return json_encode(["success" => false, "message" => ErrorRegistry::get('creation', 'bad_id')]);
     }
 
-    $stmt = $conn->prepare("SELECT * FROM model WHERE id = ?");
-    $stmt->bind_param("i", $model_id);
-    $stmt->execute();
+    switch ($pubId) {
+        case false:
+            $sql = "SELECT * FROM model WHERE id = ?";
+            break;
+
+        case true:
+            $sql = "SELECT * FROM model WHERE pub_id = ?";
+            break;
+
+        default:
+            return;
+    }
+
+    $stmt = $conn->prepare($sql);
+    $stmt->execute([$model_id]);
     $result = $stmt->get_result();
     $row2 = $result->fetch_assoc();
 
@@ -341,6 +373,7 @@ function fetch_build($model_id, $csrf) {
         return json_encode(["success" => false, "message" => ErrorRegistry::get('creation', 'not_found')]);
     }
 
+    $model_id = $row2['id'];
     $id = loggedin() ? ($current_user->id ?? 0) : 0;
     $is_admin = (isset($current_user->admin) && $current_user->admin === true);
     $is_owner = (loggedin() && isset($current_user) && trim($id) === trim($row2['user']));
@@ -370,7 +403,7 @@ function fetch_build($model_id, $csrf) {
         $can_edit = $row2['can_edit'];
     }
 
-    $num_id = $row2['num_id'];
+    $pub_id = $row2['pub_id'];
     $userid = $row2['user'];
     $views = number_format($row2['views'] ?? 0);
     $favs = number_format($row2['likes'] ?? 0);
@@ -378,7 +411,7 @@ function fetch_build($model_id, $csrf) {
     $description_markdown = Formatter::render($row2['description']);
     $name = htmlentities($row2['name'] ?? 'Untited creation');
     $thumb = APP_URL . '/img/cre/' . $row2['id'] . strstr($row2['screenshot'], '.');
-
+    $tags = fetch_tags($model_id) ?? [];
 	$usero = User::getUser($userid);
     $user_exists = true;
     $counts = [];
@@ -458,9 +491,11 @@ function fetch_build($model_id, $csrf) {
             'name' => $usero->username ?? '[deleted]',
             'image' => $usero->profile->picture_small ?? '/img/no_image.png',
             'admin' => $usero->admin ?? false,
+            'verified' => $usero->profile->verified_badge ?? false,
+            'private' => $usero->profile->private_profile ?? false,
             'stats' => $counts,
         ],
-        'num_id' => $num_id,
+        'pub_id' => $pub_id,
         'modelid' => $model_id,
         'description_raw' => $row2['description'],
         'description_markdown' => $description_markdown,
@@ -469,6 +504,10 @@ function fetch_build($model_id, $csrf) {
         'screenshot_raw' => $row2['screenshot'],
         'screenshot' => $thumb,
         'views' => $views,
+        'likes' => $favs,
+        'comments' => $replies,
+        'tags' => $tags,
+        'tags_count' => count($tags),
         'is_removed' => (bool) $row2['removed'],
         'removed_by' => $row2['removed_by'],
         'removed_at' => $row2['removed_at'],
@@ -479,8 +518,6 @@ function fetch_build($model_id, $csrf) {
         'is_subbed' => $is_subbed ?? false,
 		'is_subbed_comment' => $is_subbed_comment ?? false,
 		'is_subbed_fav' => $is_subbed_fav ?? false,
-        'likes' => $favs,
-        'comments' => $replies,
         'comments_enabled' => (bool) $row2['replies_enabled'],
         'soft_message' => $soft_message,
     ];
@@ -558,27 +595,26 @@ function creation_image($id) {
 }
 
 function fetch_tags(int $cid) {
-    $con = Database::get(DB_NAME2);
+    $dbu = DB_NAME;
+    $dbc = DB_NAME2;
+    $con = Database::get($dbc);
     $tags = [];
 
-    $Tag_stmt = $con->prepare
-    ("SELECT t.id, t.tag_name
-    FROM tags t
-    LEFT JOIN model_tags mt ON t.id = mt.tag_id
-    WHERE mt.model_id = ?
-    ");
+    $stmt = $con->prepare("SELECT t.id, t.tag_name, u.id AS userid, u.username FROM {$dbc}.tags t LEFT JOIN {$dbc}.model_tags mt ON t.id = mt.tag_id LEFT JOIN {$dbu}.users u ON u.id = t.tag_author WHERE mt.model_id = ? AND u.deactive IS NULL");
+    $stmt->execute([$cid]);
+    $res = $stmt->get_result();
 
-    $Tag_stmt->execute([$cid]);
-    $Tag_result = $Tag_stmt->get_result();
-
-    while ($t = $Tag_result->fetch_assoc()) {
-        $tags[$t['id']] = [
+    while ($t = $res->fetch_assoc()) {
+        $tags[] = [
             'id' => $t['id'],
             'name' => $t['tag_name'],
+            'author_id' => $t['userid'] ?? null,
+            'author_name' => $t['username'] ?? 'inactive',
+            'author_url' => $t['userid'] ? (APP_URL . '/users/' . $t['userid']) : null,
         ];
     }
 
-    $Tag_stmt->close();
+    $stmt->close();
     return $tags;
 }
 

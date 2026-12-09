@@ -287,6 +287,31 @@ body.mode-dark .creation-page-meta {
     cursor: pointer; 
 }
 
+/* Account creation page storage progress bar */
+div[data-testid="gr8-storage-gauge"] progress {
+    appearance: none;
+    -webkit-appearance: none;
+    accent-color: #3b82f6;
+    overflow: hidden;
+    width: 80%;
+    height: 30px;
+    border-radius: 15px;
+    background-color: #ddd;
+}
+
+/* Various fixes for cross browser shit */
+div[data-testid="gr8-storage-gauge"] progress::-webkit-progress-bar {
+  background-color: #ddd;
+}
+
+progress::-webkit-progress-value {
+  background-color: #3b82f6;
+}
+
+progress::-moz-progress-bar {
+  background-color: #3b82f6;
+}
+
 #ajax-success,#ajax-error {
     display:none;
 }

@@ -174,7 +174,7 @@ class Cleaner {
             switch ($full) {
                 case true:
                     //forum
-                    $this->bulk($this->_conn2, "DELETE FROM messages WHERE parent IN (SELECT id FROM messages WHERE userid IN ($placeholders))", $types, $user_ids);
+                    $this->bulk($this->_conn3, "DELETE FROM messages WHERE parent IN (SELECT id FROM messages WHERE userid IN ($placeholders))", $types, $user_ids);
                     $this->bulk($this->_conn3, "DELETE FROM messages WHERE userid IN ($placeholders)", $types, $user_ids);
 
                     //comments
@@ -195,7 +195,9 @@ class Cleaner {
                     $this->bulk($this->_conn, "DELETE FROM subscriptions WHERE userid IN ($placeholders)", $types, $user_ids);
 
                     //creations
+                    $this->bulk($this->_conn2, "DELETE FROM model_tags WHERE model_id IN (SELECT id FROM model WHERE user IN ($placeholders))", $types, $user_ids);
                     $this->bulk($this->_conn2, "UPDATE model SET user = 0, visibility = 'private' WHERE user IN ($placeholders)", $types, $user_ids);
+                    $this->bulk($this->_conn2, "UPDATE tags SET tag_author = 0 WHERE tag_author IN ($placeholders)", $types, $user_ids);
                     $this->bulk($this->_conn2, "DELETE FROM parts WHERE userid IN ($placeholders)", $types, $user_ids);
 
                     //legacy
@@ -216,6 +218,7 @@ class Cleaner {
                     if(!$only_contents) {
                         $this->bulk($this->_conn, "DELETE FROM user_profiles WHERE userid IN ($placeholders)", $types, $user_ids);
                         $this->bulk($this->_conn, "DELETE FROM users WHERE id IN ($placeholders)", $types, $user_ids);
+                        $this->bulk($this->_conn, "DELETE FROM sessions WHERE user IN ($placeholders)", $types, $user_ids);
                     }
 
                     break;
@@ -224,6 +227,7 @@ class Cleaner {
                     $this->bulk($this->_conn3, "UPDATE messages SET userid = 0 WHERE userid IN ($placeholders)", $types, $user_ids);
 
                     //creations
+                    $this->bulk($this->_conn2, "UPDATE tags SET tag_author = 0 WHERE tag_author IN ($placeholders)", $types, $user_ids);
                     $this->bulk($this->_conn2, "UPDATE model SET user = 0 WHERE user IN ($placeholders)", $types, $user_ids);
                     $this->bulk($this->_conn2, "UPDATE parts SET userid = 0 WHERE userid IN ($placeholders)", $types, $user_ids);
 
@@ -270,9 +274,9 @@ class Cleaner {
                 $this->bulk($this->_conn, "DELETE FROM blacklist WHERE type = 'userid' AND value IN ($placeholders)", $types, $user_ids);
             }
 
-            $this->_conn->commit();
             $this->_conn2->commit();
             $this->_conn3->commit();
+            $this->_conn->commit();
 
             if (!empty($pics)) {
                 foreach ($pics as $picture_group) {

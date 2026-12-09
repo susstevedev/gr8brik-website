@@ -10,8 +10,18 @@
 
     $conn = Database::get(DB_NAME2);
 
-    $model_id = $conn->real_escape_string($_GET['id']);
-    $data = json_decode(fetch_build($model_id, $_SESSION['csrf']), true);
+    if(isset($_GET['pubId'])) {
+        $use_pub_id = true;
+    } else if(isset($_GET['id'])) {
+        $use_pub_id = false;
+    } else {
+        http_response_code(400);
+        exit;
+    }
+
+    $model_id = $_GET['id'] ?? urldecode($_GET['pubId']);
+
+    $data = json_decode(fetch_build($model_id, $_SESSION['csrf'], $use_pub_id), true);
 
     $message = null;
     $error = null;
@@ -121,16 +131,16 @@
         exit;
     }
 
-    $model_embed = htmlspecialchars("<iframe src='https://gr8brik.rf.gd/viewer.html?model=" . urlencode($_GET['id']) . "' id='model_embed' title='model_embed' width='300' height='200'></iframe>");
+    $model_embed = htmlspecialchars("<iframe src='" . APP_URL . "/viewer.html?model=" . urlencode($model_id) . "' id='model_embed' title='model_embed' width='300' height='200'></iframe>");
 
     $pageTitle = ($data['name'] ?? "Unnamed Creation") . " by " . ($data['user']['name'] ?? 'A User');
     $pageDesc = 'View a 3d model of ' . ($data['name'] ?? "") . ' and related on Gr8Brik';
-    $pageCanonical = APP_URL . '/creations/' . ($_GET['id'] ?? null);
+    $pageCanonical = APP_URL . '/creations/' . ($model_id ?? null);
     require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';
 ?>
 
     <script type="text/javascript">
-        window.embed_model = <?php echo $_GET['id'] ?>;
+        window.embed_model = <?php echo $model_id ?>;
         window.viewer_auth = '<?php echo isset($_SESSION['viewer_auth']) ? $_SESSION['viewer_auth'] : null ?>';
     </script>
     <script type="text/javascript" src="/lib/creation.js"></script>
@@ -216,7 +226,7 @@
         <div id="ajax-success" class="w3-col m9 w3-bottom w3-light-grey w3-card-2 w3-padding w3-margin-bottom w3-round w3-border w3-border-grey"></div>
 
         <figure class="model-screenshot">
-            <iframe id="model-embed" src="/viewer.html?model=<?php echo urlencode($_GET['id']) ?>" class="w3-border w3-border-grey w3-card-2"></iframe>
+            <iframe id="model-embed" src="/viewer.html?model=<?php echo urlencode($model_id) ?>" class="w3-border w3-border-grey w3-card-2"></iframe>
 
             <figcaption data-testid="description" class="gr8-theme w3-light-grey w3-card-2 w3-border w3-border-grey w3-padding" style="width: 65%">
                 <header>
@@ -255,7 +265,7 @@
                         <?php if($data['is_owner']) {?>
                             <div class="tooltip" id="data-edit-model">
                                 <span class="w3-tag w3-blue tooltiptext">Edit this creation</span>
-                                <a href="/acc/creations?edit=<?php echo $_GET['id'] ?>">
+                                <a href="/acc/creations?edit=<?php echo $model_id ?>">
                                     <button name="edit" class="w3-btn w3-blue w3-hover-opacity w3-padding-small w3-border w3-border-indigo" />
                                         <i class="fa fa-pencil" aria-hidden="true"></i> Edit
                                     </button>
@@ -264,7 +274,7 @@
                         <?php } else if ($data['can_edit']) { ?>
                             <div class="tooltip" id="data-edit-model">
                                 <span class="w3-tag w3-blue tooltiptext">Edit this creation in the Modeler</span>
-                                <a href="/modeler?build_id=<?php echo $_GET['id'] ?>">
+                                <a href="/modeler?build_id=<?php echo $model_id ?>">
                                     <button name="edit" class="w3-btn w3-blue w3-hover-opacity w3-padding-small w3-border w3-border-indigo" />
                                         <i class="fa fa-cubes" aria-hidden="true"></i> Modeler
                                     </button>
@@ -282,7 +292,7 @@
                         <?php } else { ?>
                             <div class="tooltip" id="data-report-model">
                                 <span class="w3-tag w3-blue tooltiptext">Report this creation to moderators</span>
-                                <button data-id="<?php echo $_GET['id'] ?>" id="report-creation-button"  name="flag" class="w3-btn w3-red w3-hover-opacity w3-padding-small w3-border w3-border-pink" />
+                                <button data-id="<?php echo $model_id ?>" id="report-creation-button"  name="flag" class="w3-btn w3-red w3-hover-opacity w3-padding-small w3-border w3-border-pink" />
                                 <i class="fa fa-flag" aria-hidden="true"></i> Report
                                 </button>
                             </div>
@@ -297,6 +307,10 @@
                         <p class="creation-page-meta">By 
                             <b class="meta-author">
                                 <a id="user-link" class="<?php echo $data['user']['admin'] === true ? 'w3-text-red w3-hover-text-yellow' : ''; ?>" href="/@<?php echo urlencode($data['user']['name'])?>"><i class="fa fa-at" aria-hidden="true"></i><?php echo $data['user']['name'] ?></a>
+                                <span class="badges">
+                                    <?php echo $data['user']['verified'] ? "<i class='fa fa-check-circle' title='This user has been verified as offical & trusted' aria-hidden='true'></i>" : null ?>
+                                    <?php echo $data['user']['private'] ? "<i class='fa fa-lock' title='This profile has been privated. You can only view public contibutions if they follow you, or you follow them.' aria-hidden='true'></i>" : null ?>
+                                </span>
                             </b>
                             • <span id="user-link-creations"><?php echo $data['user']['stats']['creations'] ?> creations</span>
                             • <span id="user-link-favorites"><?php echo $data['user']['stats']['favorites'] ?> favorites</span>
@@ -311,20 +325,14 @@
                     <hr />
                 <?php } ?>
 
-                <?php
-                $tags = fetch_tags($model_id);
-
-                if (!empty($tags)) { ?>
+                <?php if (!empty($data['tags'])) { ?>
                     <div id="tags" class="w3-medium">
-                        <h4>Tags (<?php echo count($tags) ?>)</h4>
-                        <?php
-                            foreach ($tags as $_tagg) {?>
-                                <a href="/list.php?t=<?php echo urlencode($_tagg['name']) ?>" class="w3-button w3-padding-small w3-hover-orange w3-light-grey w3-round">
-                                    <?php echo htmlspecialchars($_tagg['name']) ?>
-                                </a>
-                        <?php
-                            }
-                        ?>
+                        <h4>Tags (<?= $data['tags_count'] ?>)</h4>
+                        <?php foreach ($data['tags'] as $t) : ?>
+                            <a href="/tags/<?= urlencode($t['id']) ?>" class="w3-button w3-padding-small w3-hover-orange w3-light-grey w3-round w3-border w3-border-grey">
+                                <?php echo htmlspecialchars($t['name']) ?>
+                            </a>
+                        <?php endforeach; ?>
                         </div>
                     <hr />
                 <?php } ?>

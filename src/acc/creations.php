@@ -16,13 +16,13 @@ if(isset($_GET['my_creations']) && isset($_GET['page'])) {
     $page = $_GET['page'] ?: 1;
     $limit = 9;
     $offset = ($page - 1) * $limit;
-	
+
 	if(!loggedin()) {
 		echo json_encode(['success' => false, 'code' => 'NO_LOGIN']);
 		exit;
 	}
 
-    $stmt = $conn2->prepare('SELECT * FROM model WHERE user = ? AND removed = 0 ORDER BY date DESC LIMIT ' . $limit . ' OFFSET ' . $offset);
+    $stmt = $conn2->prepare("SELECT * FROM model WHERE user = ? ORDER BY date DESC LIMIT {$limit} OFFSET {$offset}");
     $stmt->bind_param('i', $current_user->id);
     $stmt->execute();
     $result = $stmt->get_result();
@@ -41,15 +41,18 @@ if(isset($_GET['my_creations']) && isset($_GET['page'])) {
             $name .= '...';
         }
 
+        $thumb = APP_URL . '/img/cre/' . $row['id'] . strstr($row['screenshot'], '.');
+
         $creations[] = [
             'model_id' => $row['id'],
             'title' => $name,
             'views' => Numbers::format($row['views']),
             'likes' => Numbers::format($row['likes']),
             'size' => Numbers::filesize($row['size']),
-            'thumb' => $row['screenshot'] ?: '/img/no_image.png',
+            'thumb' => $thumb ?: '/img/no_image.png',
             'comments' => Numbers::format($row['replies']),
             'date' => time_ago($row['date']),
+            'is_removed' => (bool)$row['removed'],
         ];
     }
 
@@ -65,7 +68,7 @@ if(isset($_GET['get_creation']) && isset($_GET['id'])) {
 		exit;
 	}
 
-    $stmt = $conn2->prepare('SELECT * FROM model WHERE user = ? AND id = ? AND removed = 0');
+    $stmt = $conn2->prepare('SELECT * FROM model WHERE user = ? AND id = ?');
     $stmt->bind_param('ii', $current_user->id, $model_id);
     $stmt->execute();
     $result = $stmt->get_result();
@@ -76,23 +79,37 @@ if(isset($_GET['get_creation']) && isset($_GET['id'])) {
         exit;
     }
 
-    while ($row = $result->fetch_assoc()) {
-        $name = htmlspecialchars($row['name'] ?: 'Untited Creation');
+    $row = $result->fetch_assoc();
+    $stmt->close();
 
-        $creation = [
-            'model_id' => $row['id'],
-            'title' => $name,
-            'description' => $row['description'],
-            'thumb' => $row['screenshot'] ?: '/img/no_image.png',
-            'date' => time_ago($row['date']),
-            'modeler_url' => '/modeler?build_id=' . $row['id'],
-            'viewer_url' => '/build/' . $row['id'],
-            'visibility' => $row['visibility'],
-            'legacy' => (bool)$row['legacy'],
-            'can_edit' => (bool)$row['can_edit'],
-            'comments_enabled' => (bool)$row['replies_enabled'],
-        ];
+    $name = htmlspecialchars($row['name'] ?: 'Untited Creation');
+    $thumb = APP_URL . '/img/cre/' . $row['id'] . strstr($row['screenshot'], '.');
+    $tags = [];
+
+    $stmt = $conn2->prepare("SELECT t.tag_name FROM tags t LEFT JOIN model_tags mt ON t.id = mt.tag_id WHERE mt.model_id = ?");
+    $stmt->execute([$model_id]);
+    $res = $stmt->get_result();
+
+    while ($t = $res->fetch_assoc()) {
+        $tags[] = $t['tag_name'];
     }
+    $stmt->close();
+
+    $creation = [
+        'model_id' => $row['id'],
+        'title' => $name,
+        'description' => $row['description'],
+        'thumb' => $thumb ?: '/img/no_image.png',
+        'date' => time_ago($row['date']),
+        'modeler_url' => '/modeler?build_id=' . $row['id'],
+        'viewer_url' => '/build/' . $row['id'],
+        'visibility' => $row['visibility'],
+        'legacy' => (bool)$row['legacy'],
+        'is_removed' => (bool)$row['removed'],
+        'can_edit' => (bool)$row['can_edit'],
+        'comments_enabled' => (bool)$row['replies_enabled'],
+        'tags' => $tags,
+    ];
 
     echo json_encode(['success' => true, 'creation' => $creation]);
     exit;
@@ -121,6 +138,7 @@ if (isset($_POST['edit']) && isset($_POST['id'])) {
     $visibility = $_POST['visibility'];
     $editior = filter_var($_POST['can_edit'], FILTER_VALIDATE_BOOLEAN);
     $replies_enabled = filter_var($_POST['comments_enabled'], FILTER_VALIDATE_BOOLEAN);
+    $tags = $_POST['tags'] ?? [];
 
     if((bool)$data['legacy'] === true) {
         $name = $data['name'];
@@ -132,6 +150,42 @@ if (isset($_POST['edit']) && isset($_POST['id'])) {
     $result = $stmt->execute();
 
     if ($result) {
+        $delete_links = $conn2->prepare("DELETE FROM model_tags WHERE model_id = ?");
+        $delete_links->execute([$model_id]);
+
+        $check_tag = $conn2->prepare("SELECT id FROM tags WHERE tag_name = ? LIMIT 1");
+        $create_tag = $conn2->prepare("INSERT IGNORE INTO tags (tag_name, tag_author) VALUES (?, ?)");
+        $get_tag = $conn2->prepare("SELECT id FROM tags WHERE tag_name = ? LIMIT 1");
+        $link_tag = $conn2->prepare("INSERT IGNORE INTO model_tags (model_id, tag_id) VALUES (?, ?)");
+
+        foreach ($tags as $tagName) {
+            if (empty($tagName)) {
+                continue;
+            }
+
+            $cleanTag = preg_replace('/[^A-Za-z0-9]/', '', trim(strtolower($tagName)));
+
+            $check_tag->execute([$cleanTag]);
+            $res = $check_tag->get_result();
+            $check_row = $res->fetch_assoc();
+
+            if(empty($check_row['id'])) {
+                $create_tag->execute([$cleanTag, $current_user->id]);
+
+                $get_tag->execute([$cleanTag]);
+                $res = $get_tag->get_result();
+
+                $tagId = $res->fetch_assoc()['id'];
+            } else {
+                $tagId = $check_row['id'];
+            }
+
+            $link_tag->execute([$model_id, $tagId]);
+        }
+
+        $conn2->query("DELETE FROM tags WHERE id NOT IN (SELECT DISTINCT tag_id FROM model_tags)");
+        $conn2->query("DELETE FROM model_tags WHERE model_id NOT IN (SELECT DISTINCT id FROM model)");
+
         echo json_encode(['success' => true, 'message' => 'Creation updated']);
         exit;
     } else {
@@ -170,8 +224,7 @@ if (isset($_POST['delete']) && isset($_POST['id'])) {
                     @unlink($screenshotFile);
                 }
 
-                $sql2 = "DELETE FROM model WHERE id = ?";
-                $stmt2 = $conn2->prepare($sql2);
+                $stmt2 = $conn2->prepare("DELETE FROM model WHERE id = ?");
                 $stmt2->bind_param("i", $model_id);
 
                 if ($stmt2->execute()) {
@@ -186,6 +239,10 @@ if (isset($_POST['delete']) && isset($_POST['id'])) {
                     $stmtCommentFavs = $conn2->prepare("DELETE FROM comment_votes WHERE model_id = ?");
                     $stmtCommentFavs->bind_param("i", $model_id);
                     $stmtCommentFavs->execute();
+
+                    $stmtTags = $conn2->prepare("DELETE FROM model_tags WHERE model_id = ?");
+                    $stmtTags->bind_param("i", $model_id);
+                    $stmtTags->execute();
 
                     $notifications = new Notifications($conn);
                     $notifications->remove_all_subscribers('comment', $model_id);
@@ -207,6 +264,7 @@ if (isset($_POST['delete']) && isset($_POST['id'])) {
     exit;
 }
 ?>
+
 <?php
     $pageTitle = 'My Creations';
     $pageDesc = 'View a list of your creations';
@@ -216,10 +274,31 @@ if (isset($_POST['delete']) && isset($_POST['id'])) {
     require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';
     include '../navbar.php';
     include 'panel.php';
+
+    $stmt = $conn->prepare("SELECT COALESCE(SUM(size), 0) AS total_used FROM model WHERE user = ?");
+    $stmt->execute([$id]);
+    $result = $stmt->get_result();
+    $total = (int)$result->fetch_assoc()['total_used'] ?? 0;
+    $stmt->close();
+
+    $storage_percent = ceil(($total / MODEL_STORAGE_LIMIT) * 100);
 ?>
 
+    <span data-testid="gr8-my-creations-text-sorted-sb">
+        <p data-testid="gr8-my-creations-text-sorted-sb--text">Creations are sorted by newest by default.</p>
+    </span>
+
+    <span data-testid="gr8-storage-info-sb">
+        <h4 data-testid="gr8-storage-info-sb--subtext">Storage</h4>
+        <p data-testid="gr8-storage-info-sb--info"><?= Numbers::filesize($total) ?> of <?= Numbers::filesize(MODEL_STORAGE_LIMIT) ?></p>
+
+        <div data-testid="gr8-storage-gauge">
+            <progress value="<?= $storage_percent ?>" max="100"><?= $storage_percent ?></progress>
+        </div>
+    </span>
+
     <span data-testid="gr8-my-creations-text-sb">
-        <p data-testid="gr8-my-creations-text-sb--text">Creations are sorted by newest by default.</p>
+        <h4 data-testid="gr8-my-creations-text-sb--text">My Creations</h4>
     </span>
 
     <div id="creationstab" class="w3-row-padding">
@@ -254,7 +333,8 @@ if (isset($_POST['delete']) && isset($_POST['id'])) {
                 <header class="w3-container w3-blue">
                     <span onclick="$('.editingbox').remove()" class="w3-button w3-display-topright w3-large w3-hover-red">&times;</span>
                     <h3>Edit Creation</h3>
-                    <h4 id="legacy-warning" class="w3-card-2 w3-yellow w3-padding w3-round w3-hide">This creation is <b>legacy</b>, meaning it cannot be viewed in the viewer or edited in the modeler.</h4>
+                    <h4 id="legacy-warning" class="w3-card-2 w3-yellow w3-panel w3-round w3-hide">This creation is <b>legacy</b>, meaning it cannot be viewed in the viewer or edited in the modeler.</h4>
+                    <h4 id="deleted-warning" class="w3-card-2 w3-yellow w3-panel w3-round w3-hide">This creation has been removed by an admin. It cannot be viewed or edited and is treated as deleted.</h4>
                 </header>
 
                 <form id="edit-creation-form" class="creation-card w3-container w3-padding-16 w3-light-grey">
@@ -290,6 +370,13 @@ if (isset($_POST['delete']) && isset($_POST['id'])) {
                         <input type="checkbox" id="comments_enabled" name="comments_enabled">
                         <label for="comments_enabled"> Allow other users to leave comments on this Creation</label><br>
                     </p>
+
+                    <div id="tag-container" class="w3-round w3-padding w3-border w3-border-grey">
+                        <div id="tag-pills" style="display: inline;"></div>
+                        <input type="text" class="w3-border-none" id="tag-input" placeholder="Add a tag...">
+                    </div>
+
+                    <input type="hidden" name="tags" id="hidden-tags">
 
                     <p>
                         <label class="w3-text-blue"><b>Links</b></label><br />

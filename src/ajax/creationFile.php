@@ -46,24 +46,30 @@ if(isset($_GET['image']) && isset($_GET['creId'])) {
     $id = $_GET['creId'];
 
     $res = creation_image($id);
+    $image_default = $_SERVER['DOCUMENT_ROOT'] . '/img/notavaliable.png';
 
     if($res) {
         $success = $res->success ?? false;
         $http = $res->http ?? 200;
+        $mime = $res->mime ?? 'image/png';
+        $path = $res->path ?? $image_default;
 
         if($success === true) {
-            $mime = $res->mime ?? 'image/png';
-            $path = $res->path ?? null;
-
             header("Content-Type: " . $mime);
             http_response_code($http);
             echo file_get_contents($path);
             exit;
         } else {
-            header('Content-Type: text/plain');
+            header('Content-Type: image/png');
             http_response_code($http);
+            echo file_get_contents($image_default);
             exit;
         }
+    } else {
+        header('Content-Type: image/png');
+        http_response_code(500);
+        echo file_get_contents($image_default);
+        exit;
     }
 }
 
