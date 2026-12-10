@@ -373,7 +373,7 @@
             $clone.find(".text").html(res.comment.text);
             $clone.find(".edit .edit-textarea").html(res.comment.text_og);
 
-            $clone.find(".comment-user").text(res.user.name).attr('href', '/@' + res.user.name);
+            $clone.find(".username a").text(res.user.name).attr('href', '/@' + res.user.name);
             $clone.find(".comment-body").css("width", width);
             $clone.css("margin-left", marg);
 
@@ -381,7 +381,16 @@
             $clone.find(".edit-btn").attr('data-id', res.comment.id);
 
             if (res.user.admin) {
-                $clone.find(".comment-user").addClass('w3-text-red w3-hover-text-yellow');
+                $clone.find(".username").addClass('w3-text-red');
+                $clone.find(".badges .admin").removeClass('w3-hide');
+            }
+
+            if (res.user.verified) {
+                $clone.find(".badges .verified").removeClass('w3-hide');
+            }
+
+            if (res.user.private) {
+                $clone.find(".badges .private").removeClass('w3-hide');
             }
 
             if (res.user.picture) {
@@ -399,7 +408,7 @@
             $clone.attr('data-level', depth);
             $clone.attr('id', 'comment' + res.comment.id);
 
-            $("#comment-count").text(res.thread.replies);
+            $("#comment-count").text(res.replyCount);
 
             if(depth > 0) {
                 elm.after($clone);
@@ -836,7 +845,7 @@
                     <a href="${response.url}" class="w3-padding-small ${response.admin ? 'w3-text-red' : null}"><i class="fa fa-at" aria-hidden="true"></i>${response.username}</a>
                     ${response.badge ? "<i class='fa fa-check-circle w3-text-blue w3-padding-small' aria-hidden='true'></i>" : '' }
                     <span>${response.stats.followers} followers • ${response.stats.following} following</span>
-                    <p>Member since ${response.age}</p>
+                    <p>Member since ${response.created_formatted}</p>
                 </div>`).insertAfter(mention).fadeIn('fast');
 
                 $(".mention-details, .user-mention").on("mouseleave", function (event) {

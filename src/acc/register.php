@@ -6,81 +6,28 @@ if(loggedin()) {
     header('Location: index.php');
 }
 
-$utils = new ScreenNameUtils();
-$combinedString = $utils->generateRandomScreenName();
+$rand_username = UsernameUtils::random_username();
 ?>
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
-"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
-<head>
-    <title>Register</title>
-    <?php include '../header.php' ?>
-</head>
-<body class="w3-container w3-light-blue">
-    <?php include '../navbar.php'; ?>
-    <script>
-        $(document).ready(function() {
-            $("#loginBtn").click(function(event) {
-                event.preventDefault();
+<?php
+    $pageTitle = "Register";
+    $pageCanonical = '/acc/register.php';
+    $pageScripts = ['/lib/auth.js'];
+    require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';
 
-                var name = $("#loginForm input[name='name']").val();
-                var mail = $("#loginForm input[name='mail']").val();
-                var pwd = $("#loginForm input[name='pwd']").val();
-                var prevBtnText = $("#loginBtn").html();
+    include '../navbar.php';
+    include 'panel.php';
+?>
 
-                $("#loginBtn").html('<img src="/img/loading.gif" style="width: 20px; height: 20px;" />');
-                $("#loginBtn").prop("disabled", true);
-
-                $.ajax({
-                    url: "../ajax/auth",
-                    method: "POST",
-                    dataType: 'json',
-                    data: { register: true, name: name, mail: mail, pwd: pwd },
-                    success: function(response) {
-                        $("#loginBtn").html(prevBtnText);
-                		$("#loginBtn").prop("disabled", false);
-
-                        if(response.success === true) {
-                            window.location.href = "/";
-                        } else {
-                            $("#error").show()
-                            $("#error-text").text(response.error);
-                            $("#error").delay(5000).fadeOut(2500, function() {
-                        		$("#error-text").text('');
-                        	});
-                        }
-                    },
-
-                    error: function(xhr, text, err) {
-                        $("#loginBtn").html(prevBtnText);
-                		$("#loginBtn").prop("disabled", false);
-
-                        var response = JSON.parse(xhr.responseText);
-                        console.error(text + ' ' + xhr.status + ' ' + err);
-
-                        $("#error").show()
-                        $("#error-text").text(response.error);
-                        $("#error").delay(5000).fadeOut(2500, function() {
-                        	$("#error-text").text('');
-                        });
-                    }
-                });
-            });
-        });
-    </script>
-
-    <div id="error" style="display: none;" class="w3-red w3-card-2 w3-padding-small w3-round-small">
-        <i class="fa fa-times-circle-o" aria-hidden="true"></i>
-        <span id="error-text"></span>
-    </div>
+    <div id="ajax-error" class="w3-red w3-padding w3-panel w3-round w3-border w3-border-pink"></div>
 
     <h2>Create Account</h2>
-    <div id="loginForm" class="w3-container">
+    <form id="registerForm" action="" method="POST" class="w3-container">
         <p>Already have an account? <a href="login">Login</a></p>
-        <p><input class="login-input w3-input w3-border" value="<?php echo $combinedString; ?>" type="text" name="name" size="50px" placeholder="Unique username that is under 15 characters long"></p>
+        <p><input class="login-input w3-input w3-border" value="<?php echo $rand_username ?>" type="text" name="name" size="50px" placeholder="Unique username that is under 15 characters long"></p>
         <p><input class="login-input w3-input w3-border" type="email" name="mail" size="50px" placeholder="Email address"></p>
         <p><input class="login-input w3-input w3-border" type="password" name="pwd" size="50px" placeholder="Password that is at least 8 characters long"></p>
-        
+        <input type="hidden" name="register" value="true" />
+
         <p>By registering, you are agreeing:</p>
         <ul>
             <li>To our <a href="/terms.php">Terms and Conditions</a>.</li>
@@ -90,9 +37,8 @@ $combinedString = $utils->generateRandomScreenName();
             <li>That you do not live in the UK or a province with "age verification" or "data verification" laws.</li>
             <li>That you are not registering an account with a malicious intent</li>
         </ul>
-        <button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-indigo" id="loginBtn" name="login">Create Account</button>
-
-    </div>
+        <button id="registerBtn" name="registerBtn" class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo">Create Account</button>
+    </form>
 
     <p>Or...</p>
     <div id="sso" class="w3-container">
@@ -100,6 +46,4 @@ $combinedString = $utils->generateRandomScreenName();
         <a href="/ajax/auth.php?authtype=google" class="w3-btn w3-round w3-padding-small w3-white w3-hover-light-grey w3-border w3-border-grey" id="google" name="google"><i class="fa fa-google" aria-hidden="true"></i> Register with google</a>
     </div>
 
-    <?php include '../linkbar.php' ?>
-</body>
-</html>
+<?php include $_SERVER['DOCUMENT_ROOT'] . '/const/includes/linkbar.php' ?>

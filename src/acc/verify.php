@@ -1,6 +1,6 @@
 <?php
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
-require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/auth.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/const/auth.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/const/utils/what_browser.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/const/utils/time.php';
 

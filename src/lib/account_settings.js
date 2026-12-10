@@ -1,61 +1,58 @@
 (function () {
     $(document).ready(function() {
+        // i do wish i could run this when the user stops typing instead of on any keystrokes
         $("#username-input").on("input", function() {
             var newUsername = $(this).val();
             $("#u_change").attr('disabled', true);
-            $("#data-username-available").text('');
+            $("#username-available").text('');
 
             $.ajax({
                 url: "../ajax/account_settings",
                 method: "GET",
                 dataType: 'json',
                 data: { check_username_available: true, username: newUsername },
-                success: function(response) {
-                    if (response.available == true) {
-                        $("#u_change").attr('disabled', false);
-                        $("#data-username-available").removeClass('w3-red').addClass('w3-green');
-                    } else if (response.available == false) {
-                        $("#data-username-available").removeClass('w3-green').addClass('w3-red');
-                    }
-
-                    $("#data-username-available").show().text(response.reason).delay(5000).hide(0);
-                },
-
-                error: function(jqXHR, textStatus, errorThrown) {
-                    var response = JSON.parse(jqXHR.responseText);
-                    console.error(jqXHR, textStatus, errorThrown);
-                    DOMerror("An error occurred. Please try again later.");
+            }).done(function(res) {
+                if (res.available === true) {
+                    $("#u_change").attr('disabled', false);
                 }
+
+                $("#username-available").text(res.reason).slideDown().delay(5000).slideUp();
+            }).fail(function(xhr, text, error) {
+                console.error(xhr, text, error);
+                DOMerror(error);
             });
         });
 
         $("#u_change").click(function(event) {
             event.preventDefault();
+            $("#u_change").attr('disabled', true);
+            $("#username-available").text('');
 
-            var username = $("#username input[name='username']").val();
-            var token = $.cookie('token');
             if ($("#username input[name='username']").val().trim() === '') {
                 var username = $("#username input[name='username']").attr('placeholder');
+            } else {
+                var username = $("#username input[name='username']").val();
             }
 
             $.ajax({
                 url: "../ajax/account_settings",
-                method: "GET",
+                method: "POST",
                 dataType: 'json',
-                data: {
-                    username_change: true,
-                    username: username,
-                    token: token
-                },
-                success: function(response) {
-                    DOMsuccess(response.success || "Unknown response");
-                    $(".usertext").text(username);
-                },
+                data: { username_change: true, username: username },
+            }).done(function(res) {
+                $("#u_change").attr('disabled', false);
+                if(res.success) {
+                    if(res.message) {
+                        DOMsuccess(res.message);
+                    }
 
-                error: function(jqXHR, textStatus, errorThrown) {
-                    var response = JSON.parse(jqXHR.responseText);
-                    DOMerror(response.error || "An error occurred. Please try again later.");
+                    if(res.username) {
+                        $(".usertext").html("<h2>" + res.username + "</h2>");
+                    }
                 }
+            }).fail(function(xhr, text, error) {
+                console.error(xhr, text, error);
+                $("#username-available").text(xhr.responseJSON.error).slideDown().delay(5000).slideUp();
             });
         });
 

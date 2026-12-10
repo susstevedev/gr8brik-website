@@ -647,7 +647,7 @@ function fetch_comments(int $model_id, string $csrf): mixed {
 
     $com_stmt = $conn->prepare(
         "SELECT
-        c.id, u.id AS userid, u.username, u.suspended AS user_banned, u.admin AS user_admin, p.verified_badge, p.private_profile, p.picture_small, c.model, c.comment, c.parent, c.votes, c.is_op, c.hidden, c.date, c.edited_at
+        c.id, u.id AS userid, u.username, u.suspended AS user_banned, u.admin AS user_admin, u.email, p.verified_badge, p.private_profile, p.picture_small, c.model, c.comment, c.parent, c.votes, c.is_op, c.hidden, c.date, c.edited_at
         FROM {$dbc}.comments c
         LEFT JOIN {$dbu}.users u
         ON c.user = u.id
@@ -749,7 +749,7 @@ function fetch_comments(int $model_id, string $csrf): mixed {
             'admin' => $row['user_admin'] ?? false,
             'verified' => $row['verified_badge'] ?? false,
             'is_op' => $row['is_op'] ?? 0,
-            'picture' => $row['picture_small'] ?? '/img/no_image.png',
+            'picture' => $row['picture_small'] ?? User::gravatar($row['email']),
             'banned' => $row['suspended'] ?? false,
             'removed' => !$row['userid'] ? true : false,
 			'you_blocked' => $blocked[$c_user_id]['you_blocked'] ?? false,
@@ -918,21 +918,14 @@ function add_comment($model_id, $csrf, $comment, $parent) {
         return ['success' => false, 'error' => ErrorRegistry::get('comment', 'unverified')];
     }
 
-    if(!isset($_SESSION['comment'])) {
-        $_SESSION['comment'] = [];
-    }
+    $cooldown_stmt = $conn->prepare("SELECT date FROM comments WHERE user = ? AND date >= UNIX_TIMESTAMP() - 120 LIMIT 1");
+    $cooldown_stmt->execute([$id]);
+    $cooldown_res = $cooldown_stmt->get_result();
+    $last_time = $cooldown_res->fetch_assoc()['date'] ?? null;
 
-    if(!isset($_SESSION['comment']['last'])) {
-        $_SESSION['comment']['last'] = [];
-    }
-
-    if(isset($_SESSION['comment']['last']['time'])) {
-        $lt = $_SESSION['comment']['last']['time'];
-        $cd = 120;
-        if((time() - $lt) < $cd) {
-            $remaining = $cd - (time() - $lt);
-            return ['success' => false, 'error' => ErrorRegistry::get('comment', 'cooldown_active', [$remaining])];
-        }
+    if(!empty($last_time)) {
+        $remaining = 120 - (time() - $last_time);
+        return ['success' => false, 'error' => ErrorRegistry::get('comment', 'cooldown_active', [$remaining])];
     }
 
     $stmt_cre = $conn->prepare("SELECT user, replies_enabled FROM model WHERE id = ? AND removed = 0");
@@ -1014,8 +1007,6 @@ function add_comment($model_id, $csrf, $comment, $parent) {
 
     if ($stmt2->execute()) {
         $last_id = $conn->insert_id;
-        $_SESSION['comment']['last']['id'] = $last_id;
-        $_SESSION['comment']['last']['time'] = $date;
         $stmt2->close();
 
         $stmtCountUpd = $conn->prepare("UPDATE model SET replies = replies + 1 WHERE id = ?");
@@ -1054,27 +1045,22 @@ function add_comment($model_id, $csrf, $comment, $parent) {
         return [
             'success' => true,
             'message' => 'Comment sent!',
+            'replyCount' => $reply_count,
             'comment' => [
                 'id' => $last_id,
                 'text' => Formatter::render($comment),
                 'text_og' => htmlspecialchars($comment),
-                'model' => $model_id,
                 'parent' => $parent,
                 'date' => time_ago(date('Y-m-d H:i:s', $date)),
                 'favs' => $favs_count
-            ],
-            'thread' => [
-                'replies' => $reply_count,
-                'added_comment' => $added_comment,
-                'creation' => [
-                    'comments' => $cre_comments,
-                ],
             ],
             'user' => [
                 'id' => $id,
                 'picture' => $current_user->profile->picture,
                 'name' => $current_user->username ?? null,
                 'admin' => $current_user->admin ?? false,
+                'verified' => $current_user->profile->verified_badge ?? false,
+                'private' => $current_user->profile->private_profile ?? false,
                 'op' => $is_op,
             ],
         ];
@@ -1202,7 +1188,7 @@ class CreationFile {
         $public_edit = (isset($userAuthToken, $realAuthToken) && hash_equals($realAuthToken, $userAuthToken)) ? true : false;
 
         $stmt = $conn->prepare
-        ("SELECT m.model, m.name, m.description, m.can_edit, m.visibility, m.removed, u.id AS user_id, u.username, p.picture AS user_pic
+        ("SELECT m.model, m.name, m.description, m.can_edit, m.visibility, m.removed, m.legacy, u.id AS user_id, u.username, p.picture AS user_pic
         FROM {$dbc}.model m
         LEFT JOIN {$dbu}.users u ON u.id = m.user AND u.deactive IS NULL
         LEFT JOIN {$dbu}.user_profiles p ON p.userid = m.user
@@ -1244,21 +1230,19 @@ class CreationFile {
 
         // white people be like yeah i don't update my servers json i just do it when requested
         if(isset($raw_array['metadata'])) {
-            if(isset($raw_array['metadata']['name'])) {
-                $raw_array['metadata']['name'] = $row['name'] ?? null;
-            }
-
-            if(isset($raw_array['metadata']['description'])) {
-                $raw_array['metadata']['description'] = $row['description'] ?? null;
-            }
-
-            if(isset($raw_array['metadata']['generator'])) {
-                $raw_array['metadata']['generator'] = "Gr8Brik PHP server";
-            }
+            $raw_array['metadata']['generator'] = "Gr8Brik PHP server";
+            $raw_array['metadata']['name'] = $row['name'] ?? null;
+            $raw_array['metadata']['description'] = $row['description'] ?? null;
+            $raw_array['metadata']['tags'] = fetch_tags($model_id);
         }
 
         $raw_array['success'] = true;
-        $raw_array['resource']['db'] = $row;
+        $raw_array['is_legacy'] = $row['legacy'];
+        $raw_array['user'] = [
+            'id' => $row['user_id'],
+            'name' => $row['username'],
+            'image' => $row['user_pic'],
+        ];
         return $raw_array;
     }
 }

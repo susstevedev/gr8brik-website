@@ -264,19 +264,21 @@
 
                         <?php if($data['is_owner']) {?>
                             <div class="tooltip" id="data-edit-model">
-                                <span class="w3-tag w3-blue tooltiptext">Edit this creation</span>
-                                <a href="/acc/creations?edit=<?php echo $model_id ?>">
+                                <span class="w3-tag w3-blue tooltiptext">Edit the details of this Creation</span>
+                                <a href="/acc/creations?edit=<?= $model_id ?>">
                                     <button name="edit" class="w3-btn w3-blue w3-hover-opacity w3-padding-small w3-border w3-border-indigo" />
                                         <i class="fa fa-pencil" aria-hidden="true"></i> Edit
                                     </button>
                                 </a>
                             </div>
-                        <?php } else if ($data['can_edit']) { ?>
+                        <?php } ?>
+
+                        <?php if ($data['can_edit']) { ?>
                             <div class="tooltip" id="data-edit-model">
-                                <span class="w3-tag w3-blue tooltiptext">Edit this creation in the Modeler</span>
-                                <a href="/modeler?build_id=<?php echo $model_id ?>">
+                                <span class="w3-tag w3-blue tooltiptext">Edit this Creation in the Modeler</span>
+                                <a href="/modeler?creId=<?= $model_id ?>">
                                     <button name="edit" class="w3-btn w3-blue w3-hover-opacity w3-padding-small w3-border w3-border-indigo" />
-                                        <i class="fa fa-cubes" aria-hidden="true"></i> Modeler
+                                        <i class="fa fa-cubes" aria-hidden="true"></i> Open in Modeler
                                     </button>
                                 </a>
                             </div>
@@ -292,7 +294,7 @@
                         <?php } else { ?>
                             <div class="tooltip" id="data-report-model">
                                 <span class="w3-tag w3-blue tooltiptext">Report this creation to moderators</span>
-                                <button data-id="<?php echo $model_id ?>" id="report-creation-button"  name="flag" class="w3-btn w3-red w3-hover-opacity w3-padding-small w3-border w3-border-pink" />
+                                <button data-id="<?= $model_id ?>" id="report-creation-button"  name="flag" class="w3-btn w3-red w3-hover-opacity w3-padding-small w3-border w3-border-pink" />
                                 <i class="fa fa-flag" aria-hidden="true"></i> Report
                                 </button>
                             </div>
@@ -306,8 +308,9 @@
                     <?php if($data['user']['exists']) { ?>
                         <p class="creation-page-meta">By 
                             <b class="meta-author">
-                                <a id="user-link" class="<?php echo $data['user']['admin'] === true ? 'w3-text-red w3-hover-text-yellow' : ''; ?>" href="/@<?php echo urlencode($data['user']['name'])?>"><i class="fa fa-at" aria-hidden="true"></i><?php echo $data['user']['name'] ?></a>
+                                <a id="user-link" class="<?php echo $data['user']['admin'] === true ? 'w3-text-red w3-hover-text-yellow' : ''; ?>" href="/@<?= urlencode($data['user']['name'])?>"><i class="fa fa-at" aria-hidden="true"></i><?php echo $data['user']['name'] ?></a>
                                 <span class="badges">
+                                    <?php echo $data['user']['admin'] ? "<i class='fa fa-shield' title='This user is a moderator' aria-hidden='true'></i>" : null ?>
                                     <?php echo $data['user']['verified'] ? "<i class='fa fa-check-circle' title='This user has been verified as offical & trusted' aria-hidden='true'></i>" : null ?>
                                     <?php echo $data['user']['private'] ? "<i class='fa fa-lock' title='This profile has been privated. You can only view public contibutions if they follow you, or you follow them.' aria-hidden='true'></i>" : null ?>
                                 </span>
@@ -370,13 +373,7 @@
 
                         <article class="comment-preview w3-rest gr8-theme w3-card-2 w3-padding-small w3-round w3-border w3-border-grey">
                             <header class="w3-padding-bottom">
-                                <b>
-                                    <a href="/@<?php echo urlencode($current_user->username) ?>" class="username <?php echo $current_user->admin ? 'w3-text-red w3-hover-text-yellow' : ''; ?>"><?php echo $current_user->username ?></a>
-                                </b>
-
-                                <span class="w3-mobile w3-right">
-                                    <span class="date">1 minute ago</span> - <span class="votes"><span class="count">0</span> favorites</span>
-                                </span>
+                                <b class="username <?= $current_user->admin ? 'w3-text-red' : null ?>"><?= $current_user->username ?></b>
                             </header>
 
                             <span class="text"></span>
@@ -510,8 +507,9 @@
                                         </b>
 
                                         <span class="badges">
-                                            <?php echo $comment['user']['verified'] ? "<i class='fa fa-check-circle' title='This user has been verified as offical & trusted' aria-hidden='true'></i>" : null ?>
-                                            <?php echo $comment['user']['private'] ? "<i class='fa fa-lock' title='This user\'s profile has been privated. You can only view public contibutions if you follow them.' aria-hidden='true'></i>" : null ?>
+                                            <?php echo $comment['user']['admin'] ? "<i class='admin fa fa-shield' title='This user is a moderator' aria-hidden='true'></i>" : null ?>
+                                            <?php echo $comment['user']['verified'] ? "<i class='verified fa fa-check-circle' title='This user has been verified as offical &amp; trusted' aria-hidden='true'></i>" : null ?>
+                                            <?php echo $comment['user']['private'] ? "<i class='private fa fa-lock' title='This profile has been privated. You can only view public contibutions if they follow you, or you follow them.' aria-hidden='true'></i>" : null ?>
                                         </span>
 
                                         <span class="w3-mobile w3-right">
@@ -692,7 +690,15 @@
                 <div class="comment-body w3-col" style="width: 60%;">
                     <article class="gr8-theme w3-card-2 w3-light-grey w3-padding-small w3-round w3-border w3-border-grey w3-text-black">
                         <header class="w3-padding-bottom">
-                            <b><a class="comment-user" href="/@"></a></b>
+                            <b class="username">
+                                <a class="comment-user" href="/@"></a>
+                            </b>
+
+                            <span class="badges">
+                                <i class="w3-hide admin fa fa-shield" title="This user is a moderator" aria-hidden="true"></i>
+                                <i class="w3-hide verified fa fa-check-circle" title="This user has been verified as offical &amp; trusted" aria-hidden="true"></i>
+                                <i class="w3-hide private fa fa-lock" title="This profile has been privated. You can only view public contibutions if they follow you, or you follow them." aria-hidden="true"></i>
+                            </span>
 
                             <span class="w3-mobile w3-right">
                                 <span class="is-op" title="Original Poster"></span>

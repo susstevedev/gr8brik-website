@@ -101,7 +101,7 @@ if(isset($_GET['get_creation']) && isset($_GET['id'])) {
         'description' => $row['description'],
         'thumb' => $thumb ?: '/img/no_image.png',
         'date' => time_ago($row['date']),
-        'modeler_url' => '/modeler?build_id=' . $row['id'],
+        'modeler_url' => '/modeler?creId=' . $row['id'],
         'viewer_url' => '/build/' . $row['id'],
         'visibility' => $row['visibility'],
         'legacy' => (bool)$row['legacy'],

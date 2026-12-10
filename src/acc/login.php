@@ -3,7 +3,7 @@ require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
 
 if (loggedin()) {
     if (isset($_GET['status']) && ($_GET['status'] === 'logout' || $_GET['status'] === 'loggedout')) {
-        logout(false);
+        logout(true);
         exit;
     } else {
         header('Location: /index.php');
@@ -11,95 +11,15 @@ if (loggedin()) {
     }
 }
 ?>
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
-"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
-<head>
-    <title>Login</title>
-    <?php include '../header.php' ?>
-</head>
-<body class="w3-container w3-light-blue">
-    <?php include '../navbar.php'; ?>
-    <script>
-        $(document).ready(function() {
-            $("#error").hide();
+<?php
+    $pageTitle = "Login";
+    $pageCanonical = '/acc/login.php';
+    $pageScripts = ['/lib/auth.js'];
+    require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';
 
-            $("#loginBtn").click(function(event) {
-                event.preventDefault();
-
-                var mail = $("#loginForm input[name='mail']").val();
-                var pwd = $("#loginForm input[name='pwd']").val();
-                var remember = $("#loginForm input[name='remember']").prop("checked");
-                var prevBtnText = $("#loginBtn").html();
-                
-                $("#loginBtn").html('<img src="/img/loading.gif" style="width: 20px; height: 20px;" />');
-                $("#loginBtn").prop("disabled", true);
-
-                $.ajax({
-                    url: '/ajax/auth',
-                    method: "POST",
-                    dataType: 'json',
-                    data: { login: true, mail: mail, pwd: pwd, remember: remember },
-                    success: function(response) {
-                        $("#loginBtn").html(prevBtnText);
-                		$("#loginBtn").prop("disabled", false);
-
-                        if(response.success === true) {
-                            if(response.href) {
-                                window.location.href = response.href;
-                            } else {
-                                window.location.reload();
-                            }
-                        } else {
-                            do_errors(response);
-                        }
-                    },
-
-                    error: function(xhr, text, err) {
-                        $("#loginBtn").html(prevBtnText);
-                		$("#loginBtn").prop("disabled", false);
-
-                        var response = JSON.parse(xhr.responseText);
-                        console.error(text + ' ' + xhr.status + ' ' + err);
-
-                        do_errors(response);
-                    }
-                });
-            });
-
-            function do_errors(response) {
-                if(response.popup) {
-                    let $popup = $('#popup-template-contain');
-                    let $clone = $($('#popup-template').html());
-
-                    $clone.find("#popup-title").text(response.title);
-                    $clone.find("#popup-text").text(response.popup);
-
-                    if(response.extras) {
-                        $clone.find("#popup-extra").removeClass('w3-hide').text(response.extras);
-                    }
-
-                    if(response.links) {
-                        $clone.find('.popup-buttons .cancel-btn').text(response.links.btn_cancel);
-                        $clone.find('.popup-buttons .main-btn').text(response.links.btn);
-                        $clone.find('.popup-buttons .main-btn').attr('href', response.links.goto);
-                    }
-                    $popup.append($clone);
-                    $popup.find("#popup").show();
-
-                    $(".popup-close").click(function(event) {
-                        $("#popup").remove();
-                    });
-                } else {
-                    $("#error").show()
-                    $("#error-text").text(response.error);
-                    $("#error").delay(5000).fadeOut(2500, function() {
-                        $("#error-text").text('');
-                    });
-                }
-            }
-        });
-    </script>
+    include '../navbar.php';
+    include 'panel.php';
+?>
 
     <template id="popup-template">
         <div id="popup" class="w3-modal w3-card-2">
@@ -126,9 +46,8 @@ if (loggedin()) {
     <div id="popup-template-contain"></div>
 
     <div id="error" style="display: none;" class="login-input w3-red w3-card-2 w3-padding w3-round"><span class="fa fa-times-circle-o" aria-hidden="true"></span>&nbsp;<span id="error-text"></span></div>
-    <div id="welcome-large">
-        <h2>Login</h2>
-    </div>
+    <h2>Login</h2>
+
     <div id="loginForm" class="w3-container">
         <p>Don't have an account? <a href="register">Register</a></p>
 
@@ -149,6 +68,5 @@ if (loggedin()) {
         <a href="/ajax/auth.php?authtype=github" class="w3-btn w3-round w3-padding-small w3-white w3-hover-light-grey w3-border w3-border-grey" id="github" name="github"><i class="fa fa-github-square" aria-hidden="true"></i> Login with github</a>
         <a href="/ajax/auth.php?authtype=google" class="w3-btn w3-round w3-padding-small w3-white w3-hover-light-grey w3-border w3-border-grey" id="google" name="google"><i class="fa fa-google" aria-hidden="true"></i> Login with google</a>
     </div>
-    <?php include '../linkbar.php' ?>
-</body>
-</html>
+
+<?php include $_SERVER['DOCUMENT_ROOT'] . '/const/includes/linkbar.php' ?>

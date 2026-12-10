@@ -196,7 +196,7 @@ class Cleaner {
 
                     //creations
                     $this->bulk($this->_conn2, "DELETE FROM model_tags WHERE model_id IN (SELECT id FROM model WHERE user IN ($placeholders))", $types, $user_ids);
-                    $this->bulk($this->_conn2, "UPDATE model SET user = 0, visibility = 'private' WHERE user IN ($placeholders)", $types, $user_ids);
+                    $this->bulk($this->_conn2, "UPDATE model SET user = 0, removed = 0, visibility = 'private' WHERE user IN ($placeholders)", $types, $user_ids);
                     $this->bulk($this->_conn2, "UPDATE tags SET tag_author = 0 WHERE tag_author IN ($placeholders)", $types, $user_ids);
                     $this->bulk($this->_conn2, "DELETE FROM parts WHERE userid IN ($placeholders)", $types, $user_ids);
 

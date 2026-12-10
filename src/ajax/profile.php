@@ -1,10 +1,6 @@
 <?php
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
-require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/auth.php';
-require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/notifications.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/const/profile.php';
-require_once $_SERVER['DOCUMENT_ROOT'] . '/const/utils/time.php';
-require_once $_SERVER['DOCUMENT_ROOT'] . '/const/toMarkdown.php';
 
 if (isset($_GET['followed_by'])) {
     header('Content-Type: application/json');

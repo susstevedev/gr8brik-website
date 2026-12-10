@@ -5,121 +5,113 @@ require_once $_SERVER['DOCUMENT_ROOT'] . '/const/utils/time.php';
 
 $conn = Database::get(DB_NAME);
 
-class ScreenNameUtils {
-    public function generateRandomScreenName() {
+class UsernameUtils {
+    public static function random_username() {
+        //horrible names btw
         $words = ['Brick', 'Minifig', 'Stud', 'Stack', 'Baseplate', 'Roadplate', 'Fanatic', 'Craftsman', 'Awesome', 'Great' , 'Master', 'Creator', 'Modeler'];
-        $randomKeys = array_rand($words, 2);
-        $randomWord1 = $words[$randomKeys[0]];
-        $randomWord2 = $words[$randomKeys[1]];
-        $randomNumber = rand(100, 999);
 
-        $randomScreenName = $randomWord1 . $randomWord2 . $randomNumber;
-        return $randomScreenName;
+        $keys = array_rand($words, 2);
+        $name = $words[$keys[0]] . $words[$keys[1]] . rand(100, 999);
+        return $name;
     }
 
-    public function check_username_available(string $new) {
-		require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/auth.php';
-        global $current_user;
-        global $conn;
+    public function check_username_available(string $new, ?User $user = null) {
+        $new = trim($new);
+        $normalized = strtolower($new);
 
-        $reserved_names = array(
+        $reserved_names = [
             'administrator', 
             'admin',
             'susstevedev',
-            'evan',
             'the_an0nym',
-            'missbricker',
             'gr8brik'
-        );
+        ];
 
-        if(empty($new) || $new === null) {
-            return ['available' => false, 'reason' => 'Please provide a username.'];
-        }
-
-        if(loggedin()) {
-            if($current_user->verify_token != NULL) {
-                return ['available' => false, 'reason' => "Please verify your account to continue this action."];
+        if($user !== null) {
+            if($user->verify_token !== null) {
+                return ['available' => false, 'reason' => "Please verify your account to change your username."];
             }
 
-            if (!empty($current_user->changed ?? 0)) {
-                $remaining = $current_user->changed - time();
-                if ($remaining < 86400) {
-                    return ['available' => false, 'reason' => "You can change your username " . time_ago($remaining)];
+            if (!empty($user->changed)) {
+                if ((time() - $user->changed) < 86400) {
+                    $date = date('F j, Y, g:i a', $user->changed + 86400);
+                    return ['available' => false, 'reason' => "Please wait until {$date} to change your username."];
                 }
             }
 
-            if(trim((strtolower($new))) == trim((strtolower($current_user->username ?? '')))) {
-                return ['available' => false];
+            if($normalized === trim((strtolower($user->username)))) {
+                return ['available' => true];
             }
         }
 
-        if(!ctype_alnum(str_replace(array('-', '_', '.'), '', $new))) {
-            return ['available' => false, 'reason' => 'Username cannot contain anything other than A-Z, any number, or dash underscore and dot.'];
+        if(strlen($new) > 18) {
+            return ['available' => false, 'reason' => 'Username must be at most 18 characters.'];
         }
 
-        if(strlen($new) > 15) {
-            return ['available' => false, 'reason' => 'Username must be at most 15 characters.'];
+        if(strlen($new) < 4) {
+            return ['available' => false, 'reason' => 'Username must be at least 4 characters.'];
         }
 
-        if(strlen($new) < 3) {
-            return ['available' => false, 'reason' => 'Username must be at least 3 characters.'];
+        if (!preg_match('/^[a-zA-Z0-9._-]+$/', $new)) {
+            return ['available' => false, 'reason' => 'Username can only contain letters, numbers, dashes, underscores, and dots.'];
         }
 
-        if(AccountManager::blacklisted($new, 'name') !== false) {
+        if(in_array($normalized, $reserved_names)) {
             return ['available' => false, 'reason' => 'This username is unavailable. Please choose another.'];
         }
 
-        $stmt = $conn->prepare("SELECT 1 FROM users WHERE username = ? AND username IS NOT NULL LIMIT 1");
-        $stmt->bind_param("s", $new);
-        $stmt->execute();
-        $result = $stmt->get_result();
-
-        if($result->num_rows !== 0 || in_array($new, $reserved_names)) {
-            return ['available' => false, 'reason' => 'This username is unavailable. Please choose another.'];
+        $existing_user = User::getUserByName($new);
+        if($existing_user !== null && $existing_user->id !== $user?->id) {
+            return ['available' => false, 'reason' => 'This username has been taken. Please choose another.'];
         }
 
-        return ['available' => true, 'reason' => 'Username is available'];
+        return ['available' => true];
     }
 }
 
 if(isset($_GET['check_username_available'])) {
-    $username = urldecode(htmlspecialchars($_GET['username']));
-    $utils = new ScreenNameUtils();
+    $username = urldecode($_GET['username']);
+    $utils = new UsernameUtils();
     echo json_encode($utils->check_username_available($username));
     exit;
 }
 
 // new thingy
-class AccountSettings {    
-    public function username_change($new) {
+class AccountSettings {
+    public function username_change(string $new) {
         if(!loggedin()) {
             header("HTTP/1.0 403 Forbidden");
             return ['error' => 'Not authenticated, please sign in using traditional means'];
         }
 
-        global $conn;
         global $current_user;
-        $id = $current_user->id;
 
-        $utils = new ScreenNameUtils();
-        $result = $utils->check_username_available($new);
-        if ($result['available'] === '0') {
-            header("HTTP/1.0 500 Internal Server Error");
-            return ['success' => false, 'error' => $result['reason'], 'http' => http_response_code()];
+        if(trim((strtolower($new))) === trim((strtolower($current_user->username)))) {
+            return ['success' => true, 'message' => false, 'username' => $current_user->username];
         }
 
+        $utils = new UsernameUtils();
+        $result = $utils->check_username_available($new, $current_user);
+        if (!$result['available']) {
+            http_response_code(401);
+            return ['success' => false, 'error' => $result['reason']];
+        }
+
+        $conn = Database::get(DB_NAME);
+
         $changed = time();
-        $exists = $conn->query("SELECT 1 FROM users WHERE id = '$id' AND deactive IS NULL");
+        $exists_stmt = $conn->prepare("SELECT username FROM users WHERE id = ?");
+        $exists_stmt->execute([$current_user->id]);
+        $exists = $exists_stmt->get_result();
 
         if($exists->num_rows <= 0) {
             http_response_code(401);
-            return ['success' => false, 'error' => ErrorRegistry::get('user', 'not_found'), 'http' => http_response_code()];
+            return ['success' => false, 'error' => ErrorRegistry::get('user', 'not_found')];
         }
 
-        $stmt = $conn->prepare("UPDATE users SET username = ?, changed = ? WHERE id = ? AND deactive IS NULL");
-        $stmt->bind_param("sis", $new, $changed, $id);
-        if ($stmt->execute()) {
-            return ['success' => 'Username updated'];
+        $stmt = $conn->prepare("UPDATE users SET username = ?, changed = ? WHERE id = ?");
+        if ($stmt->execute([$new, $changed, $current_user->id])) {
+            return ['success' => true, 'message' => 'Your username has been changed.', 'username' => $new];
         }
     }
 
@@ -181,7 +173,7 @@ class AccountSettings {
         $result = $stmt->get_result();
 
         if($result->num_rows != 0) {
-            return ['error' => 'This handle has been choosen by another account. Please note that alt accounts are not allowed.'];
+            return ['error' => 'This handle has been choosen by another account.'];
         }
 
         if(strlen($new) > 253) {
@@ -464,8 +456,8 @@ class AccountSettings {
 
 $account_settings = new AccountSettings();
 
-if(isset($_GET['username_change'])) {
-    $username = urldecode(htmlspecialchars($_GET['username']));
+if(isset($_POST['username_change'])) {
+    $username = urldecode($_POST['username']);
     $result = $account_settings->username_change($username);
     echo json_encode($result);
     exit;

@@ -51,16 +51,16 @@
                     </a>
 
                     <a href="/acc/messages" class="w3-bar-item w3-button">
-                        <span><i class="fa fa-comments-o w3-padding-small" aria-hidden="true"></i>Direct Messages <span class="w3-blue w3-tag w3-round">NEW</span></span>
+                        <span><i class="fa fa-comments-o w3-padding-small" aria-hidden="true"></i>Direct Messages</span>
                     </a>
 
                     <a href='/acc/logins' class='w3-bar-item w3-button'>
                         <span><i class='fa fa-lock w3-padding-small' aria-hidden='true'></i>Sessions</span>
                     </a>
-                    
-                    <span class='logout w3-bar-item w3-button'>
+
+                    <a href='/acc/login?status=loggedout' class='w3-bar-item w3-button'>
                         <span><i class='fa fa-sign-out w3-padding-small' aria-hidden='true'></i>Logout</span>
-                    </span>
+                    </a>
                 </div>
             </div>
         <?php } else { ?>
@@ -96,17 +96,3 @@
                 <p>We're removing direct downloading of Creations, due to how we're restructuring the Creation system internally. You will still be able to view and edit creations from Gr8Brik itself; and export creations from the Modeler.</p>
             </div>
         <?php } ?>
-
-        <div id="modal-set-logout" class="w3-modal">
-            <div class="w3-modal-content gr8-theme w3-card-2 w3-center w3-light-grey w3-animate-bottom">
-                <div class="w3-container">
-                    <span class="close w3-button w3-red w3-hover-white w3-padding w3-display-topright">&times;</span>
-                    <form method='get' action='/acc/login.php'>
-                        <h2>Are you sure you want to logout?</h2>
-                        <input type="hidden" value="logout" name="status">
-                        <span name="close" class="close w3-btn w3-large w3-white w3-hover-blue w3-round-small">No</span>
-                        <input type="submit" value="Yes" class="w3-btn w3-large w3-white w3-hover-red w3-round-small">
-                    </form>
-                </div>
-            </div>
-        </div>

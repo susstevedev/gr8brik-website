@@ -63,8 +63,7 @@ if (!loggedin() || !isset($current_user)) {
     include '../navbar.php';
     include 'panel.php';
 
-    $utils = new ScreenNameUtils();
-    $combinedString = $utils->generateRandomScreenName();
+    $combinedString = UsernameUtils::random_username();
 
     if($current_user->banner && strpos($current_user->banner, '/acc/users/banners/') !== false && file_exists($_SERVER['DOCUMENT_ROOT'] . $current_user->banner)) {
         $hasbanner = true;
@@ -146,7 +145,8 @@ if (!loggedin() || !isset($current_user)) {
             <form id="username" name="username">
                 <b><legend>Username</legend></b>
                 <p>Your username can only be 2-50 numbers, letters, underscore, dash, or dot. Make sure it follows the <a href="/rules" target="_blank" rel="noopener noreferrer">Rules</a>.<br />Some usernames are reserved and cannot be used by anyone.</p>
-                <p class="gr8-child"><span id="data-username-available" style="display: none; padding: 5px 5px 5px 5px;"></span></p>
+                <div id="username-available" style="display: none" class="w3-pale-yellow w3-round-small w3-margin-bottom w3-padding"></div>
+
                 <input class="w3-input w3-border w3-mobile w3-third" value="<?php echo $current_user->username ?>" type="text" id="username-input" name="username" placeholder="<?php echo $combinedString ?>">
                 <button class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-padding-small w3-border w3-border-indigo" id="u_change" name="u_change">Update Username</button>
             </form><br />

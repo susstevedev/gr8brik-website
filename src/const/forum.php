@@ -273,7 +273,7 @@ function RandomWord() {
     require_once $_SERVER['DOCUMENT_ROOT'] . '/const/Autoloader.php';
 
     try {
-        $file = $_SERVER['DOCUMENT_ROOT'] . '/lib/static/forum/randomwords.json';
+        $file = $_SERVER['DOCUMENT_ROOT'] . '/lib/static/randomwords.json';
 
         if (!file_exists($file)) {
             throw new Exception($file . ' Not Found');

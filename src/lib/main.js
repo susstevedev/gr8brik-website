@@ -236,14 +236,6 @@ $(document).ready(function() {
         mode();
     });
 
-    $("#modal-set-logout .close").click(function(event) {
-        $('#modal-set-logout').toggle();
-    });
-
-    $("#navbar .logout").click(function(event) {
-        $('#modal-set-logout').toggle();
-    });
-
     $('#search-input').on('keyup', function(e) {
         if (e.keyCode === 13) {
             load_search();
