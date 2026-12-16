@@ -56,7 +56,7 @@ class UserProfile {
         }
 
         if ($usero->suspended || $usero->deactive) {
-            $stmt_sus = $conn->prepare("SELECT * FROM user_bans WHERE userid = ? ORDER BY created DESC LIMIT 1");
+            $stmt_sus = $conn->prepare("SELECT * FROM user_bans WHERE userid = ? AND (expires IS NULL OR expires >= CURRENT_TIMESTAMP()) AND revoked IS NULL LIMIT 1");
             $stmt_sus->bind_param("i", $profile_id);
             $stmt_sus->execute();
             $result = $stmt_sus->get_result();

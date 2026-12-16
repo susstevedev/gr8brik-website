@@ -771,14 +771,14 @@ function seen_warn_status() {
         $warning_stmt->bind_param("i", $id);
         $warning_stmt->execute();
         $warning_stmt = $warning_stmt->get_result();
-        
+
         if($warning_stmt->num_rows < 0) {
             return false;
         }
-        
+
     	$warning_stmt = $conn->prepare("UPDATE warnings SET seen = 1 WHERE user = ?");
         $warning_stmt->bind_param("i", $id);
-                
+
         if($warning_stmt->execute()) {
             return true;
         }
@@ -806,33 +806,47 @@ if(basename($_SERVER['PHP_SELF']) === "user.php") {
             echo json_encode(['error' => 'User is not authenticated']);
             exit;
         }
-        $id = $current_user->id;
 
-        $followers_stmt = $conn->prepare("SELECT COUNT(*) as count FROM follow WHERE profileid = ? LIMIT 1");
+        $id = $current_user->id;
+        $con_cre = Database::get(DB_NAME2);
+
+        $pic_small = filter_var(($current_user->profile->picture_small ?? null), FILTER_VALIDATE_URL) !== false ? $current_user->profile->picture_small : APP_URL . $current_user->profile->picture_small;
+        $pic_large = filter_var(($current_user->profile->picture ?? null), FILTER_VALIDATE_URL) !== false ? $current_user->profile->picture : APP_URL . $current_user->profile->picture;
+
+        $followers_stmt = $conn->prepare("SELECT COUNT(*) as count FROM follow WHERE profileid = ?");
         $followers_stmt->bind_param("i", $id);
         $followers_stmt->execute();
         $res = $followers_stmt->get_result();
         $followers_count = $res->fetch_assoc()['count'] ?? 0;
 
-        $following_stmt = $conn->prepare("SELECT COUNT(*) as count FROM follow WHERE userid = ? LIMIT 1");
+        $following_stmt = $conn->prepare("SELECT COUNT(*) as count FROM follow WHERE userid = ?");
         $following_stmt->bind_param("i", $id);
         $following_stmt->execute();
         $res = $following_stmt->get_result();
         $following_count = $res->fetch_assoc()['count'] ?? 0;
 
-        $logindata = json_encode([
+        $creations_stmt = $con_cre->prepare("SELECT COUNT(*) as count FROM model WHERE user = ? AND removed = 0");
+        $creations_stmt->bind_param("i", $id);
+        $creations_stmt->execute();
+        $res = $creations_stmt->get_result();
+        $creations_count = $res->fetch_assoc()['count'] ?? 0;
+
+        echo json_encode([
             'success' => true,
-            'id' => $current_user->id,
-            'pfp' => $current_user->picture_small,
-            'user' => $current_user->username,
-            'alert' => $current_user->alert,
-            'is_verified' => empty($current_user->verify_token) ? true : false,
-            'stats' => [
-                'followers' => $followers_count ?? 0,
-                'following' => $following_count ?? 0,
-            ]
+            'user' => [
+                'id' => $current_user->id,
+                'name' => $current_user->username,
+                'picture' => $pic_large . "?t=" . time(),
+                'picture_small' => $pic_small . "?t=" . time(),
+                'alert' => $current_user->alert,
+                'is_verified' => ($current_user->verify_token === null) ? true : false,
+                'stats' => [
+                    'followers' => $followers_count,
+                    'following' => $following_count,
+                    'creations' => $creations_count,
+                ],
+            ],
         ]);
-        echo $logindata;
         exit;
     }
 }

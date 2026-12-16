@@ -2,9 +2,8 @@
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/errors.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/const/utils/time.php';
-require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/bbcode.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/const/toMarkdown.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/notifications.php';
-$bbcode = new BBCode;
 
 $conn = Database::get(DB_NAME);
 
@@ -167,8 +166,6 @@ if (isset($_GET['message'])) {
     $data = [];
 
     while ($row = $result->fetch_assoc()) {
-        $post = $bbcode->toHTML($row['message'] ?? '', true, true);
-
         if ((int)$uid !== (int)$row['sender_id']) {
             $p_color = "#90EE90";
         } else {
@@ -188,7 +185,7 @@ if (isset($_GET['message'])) {
             'user' => htmlentities($username),
             'picture' => $row['sender_picture'] ?? '/img/no_image.png',
             'url' => $url,
-            'message' => $post,
+            'message' => Formatter::render($row['message']),
             'color' => $p_color,
             'timestamp' => time_ago(date('Y-m-d H:i:s', $row['timestamp'] ?? 0)),
         ];
@@ -517,7 +514,7 @@ if(isset($_POST['group_delete'])) {
                 <div id="comment-form w3-half">
                     <div id="group-name"></div>
                     <div id="post">
-                        <textarea name="comment-box" id="comment-box" class="w3-input w3-hover-opacity w3-round w3-border w3-border-grey" placeholder="Message... (bbcode supported)" rows="auto" cols="40"></textarea>
+                        <textarea name="comment-box" id="comment-box" class="w3-input w3-hover-opacity w3-round w3-border w3-border-grey" placeholder="Message... (Markdown supported)" rows="auto" cols="40"></textarea>
                     </div>
 
                     <button id="post-comment" class="w3-btn w3-white w3-hover-opacity w3-round w3-padding w3-border w3-border-grey">
