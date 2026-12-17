@@ -437,44 +437,40 @@
         <?php
 			}
 		
-        $comment_data = json_decode(fetch_comments($model_id, $_SESSION['csrf']), true);
+        $focus_parent = (isset($_GET['parent'])) ? (int)$_GET['parent'] : null;
+        $comment_data = fetch_comments($model_id, $_SESSION['csrf'], $focus_parent);
 
         if ($comment_data && is_array($comment_data)) {
             if(isset($comment_data['error'])) {
                 echo $comment_data['error'];
             }
 
-            if(isset($_GET['depth']) && isset($_GET['parent'])) {
-                ?>
-                    You are viewing the replies of a comment.<br />
-                    <a href="?depth=false">Go back</a>
-                <?php
-            }
+            if ($focus_parent) : ?>
+                <p>You are viewing the replies of a comment.</p>
+                <a href="?parent=0">Go back</a>
+            <?php endif;
 
             function comment_tree(array $grouped_comments, int $parent_id, $depth = 0) {
                 global $loggedin;
 
                 foreach ($grouped_comments as $comment) {
-                    if(!is_array($comment)) {
-                        continue;
-                    }
+                    if(!is_array($comment)) continue;
 
                     $indentation = $depth * 25;
+
+                    if($depth > 10) {
+                        ?>
+                        <div class="comment w3-row w3-section" style="margin-left: <?= $indentation; ?>px;">
+                            <a href="?parent=<?= $parent_id; ?>">More comments...</a>
+                        </div>
+                        <?php
+                        break;
+                    }
                     ?>
                     <div id="comment<?php echo $comment['id'] ?>" data-testid="<?php echo $comment['id'] ?>" data-level="<?php echo $depth ?>" data-parent="<?php echo $comment['parent'] ?>" class="comment w3-row w3-section" style="margin-left: <?php echo $indentation; ?>px;">
-                        <?php
-                            if($depth > 10) {
-                                ?>
-                                <a href="?depth=true&parent=<?php echo $parent_id?>">More comments...</a></div>
-                                <?php
-                                return;
-                            }
-
-                            if(!empty($comment['message'])) { ?>
-                                <p class="comment-error w3-text-grey"><?php echo $comment['message'] ?></p>
-                            <?php
-                            }
-                        ?>
+                        <?php if(!empty($comment['message'])) : ?>
+                            <p class="comment-error w3-text-grey"><?php echo $comment['message'] ?></p>
+                        <?php endif; ?>
 
                         <?php if($comment['success'] === true) : ?>
                             <div class="w3-col comment-profile-picture">
@@ -604,18 +600,7 @@
                 }
             }
 
-			if (isset($_GET['depth']) && isset($_GET['parent'])) {
-				$parent = (int)$_GET['parent'];
-				$comment = comment_find_by_id($comment_data, $parent);
-
-				if ($comment !== null) {
-					if (!empty($comment['children'])) {
-						comment_tree($comment['children'], $parent, 0);
-					}
-				}
-			} else {
-				comment_tree($comment_data, 0, 0);
-			}
+			comment_tree($comment_data, ($focus_parent ?? 0), 0);
         }
         ?>
 

@@ -618,13 +618,13 @@ function fetch_tags(int $cid) {
     return $tags;
 }
 
-function fetch_comments(int $model_id, string $csrf): mixed {
+function fetch_comments(int $model_id, string $csrf, ?int $focus_parent = null): array {
     global $conn;
     global $conn2;
     global $current_user;
 
     if (empty($csrf) || !valid_csrf($csrf)) {
-        return json_encode(["error" => ErrorRegistry::get('auth', 'bad_csrf')]);
+        return ["error" => ErrorRegistry::get('auth', 'bad_csrf')];
     }
 
     $model_id = (int)$model_id;
@@ -642,78 +642,76 @@ function fetch_comments(int $model_id, string $csrf): mixed {
 
     if ($result->num_rows === 0 && (loggedin() && $current_user->admin != true)) {
         http_response_code(404);
-        return json_encode(["error" => ErrorRegistry::get('creation', 'not_found')]);
+        return ["error" => ErrorRegistry::get('creation', 'not_found')];
     }
 
-    $com_stmt = $conn->prepare(
-        "SELECT
-        c.id, u.id AS userid, u.username, u.suspended AS user_banned, u.admin AS user_admin, u.email, p.verified_badge, p.private_profile, p.picture_small, c.model, c.comment, c.parent, c.votes, c.is_op, c.hidden, c.date, c.edited_at
-        FROM {$dbc}.comments c
-        LEFT JOIN {$dbu}.users u
-        ON c.user = u.id
-        LEFT JOIN {$dbu}.user_profiles p
-        ON c.user = p.userid
-        WHERE model = ?
-        AND u.deactive IS NULL
-        ORDER BY id ASC"
-    );
-    $com_stmt->bind_param("i", $model_id);
-    $com_stmt->execute();
+    if ($focus_parent) {
+        $p_stmt = $conn->prepare("SELECT root_id FROM {$dbc}.comments WHERE id = ? AND model = ?");
+        $p_stmt->execute([$focus_parent, $model_id]);
+        $root_id = $p_stmt->get_result()->fetch_assoc()['root_id'] ?? 0;
+
+        if (!$root_id) {
+            return ["error" => ErrorRegistry::get('comment', 'not_found')];
+        }
+
+        $com_stmt = $conn->prepare(
+            "SELECT c.id, u.id AS userid, u.username, u.suspended AS user_banned, u.admin AS user_admin, u.email,
+                    p.verified_badge, p.private_profile, p.picture_small,
+                    c.model, c.comment, c.parent, c.votes, c.is_op, c.hidden, c.date, c.edited_at
+             FROM {$dbc}.comments c
+             LEFT JOIN {$dbu}.users u ON c.user = u.id
+             LEFT JOIN {$dbu}.user_profiles p ON c.user = p.userid
+             WHERE c.model = ? AND c.root_id = ? AND u.deactive IS NULL
+             ORDER BY c.id ASC"
+        );
+        $params = [$model_id, $root_id];
+    } else {
+        $com_stmt = $conn->prepare(
+            "SELECT c.id, u.id AS userid, u.username, u.suspended AS user_banned, u.admin AS user_admin, u.email,
+                    p.verified_badge, p.private_profile, p.picture_small,
+                    c.model, c.comment, c.parent, c.votes, c.is_op, c.hidden, c.date, c.edited_at
+             FROM {$dbc}.comments c
+             LEFT JOIN {$dbu}.users u ON c.user = u.id
+             LEFT JOIN {$dbu}.user_profiles p ON c.user = p.userid
+             WHERE c.model = ? AND u.deactive IS NULL
+             ORDER BY c.id ASC"
+        );
+        $params = [$model_id];
+    }
+
+    $com_stmt->execute($params);
     $comResult = $com_stmt->get_result();
 
     $rows = [];
-	$tree = [];
-    $lookup = [];
-    $fav_ids = [];
-    $blocked = [];
-
     while ($row = $comResult->fetch_assoc()) {
-        $rows[$row['id']] = $row;
+        $rows[(int)$row['id']] = $row;
     }
 
     if (!empty($rows)) {
-        if(loggedin()) {
+        $fav_ids = [];
+        $blocked = [];
+
+        if($id > 0) {
             //comment favs
             $stmtFavs = $conn->prepare("SELECT comment_id FROM comment_votes WHERE user_id = ? AND model_id = ?");
-            $stmtFavs->bind_param("ii", $id, $model_id);
-            $stmtFavs->execute();
+            $stmtFavs->execute([$id, $model_id]);
             $favsRes = $stmtFavs->get_result();
-
             while ($fav = $favsRes->fetch_assoc()) {
                 $fav_ids[(int)$fav['comment_id']] = true;
             }
 
             //user blocks
-            $result = $conn2->query(
-                "SELECT userid, profileid
-                FROM user_blocks
-                WHERE userid = $id
-                OR profileid = $id"
-            );
-
-            while ($row = $result->fetch_assoc()) {
-                $userid = (int)$row['userid'];
-                $profileid = (int)$row['profileid'];
-
-                if ($userid === $id) {
-                    $blocked[$profileid]['you_blocked'] = true;
-                }
-
-                if ($profileid === $id) {
-                    $blocked[$userid]['they_blocked'] = true;
-                }
+            $stmtBlk = $conn2->prepare("SELECT userid, profileid FROM user_blocks WHERE userid = ? OR profileid = ?");
+            $stmtBlk->execute([$id, $id]);
+            $blkRes = $stmtBlk->get_result();
+            while ($blk = $blkRes->fetch_assoc()) {
+                if ((int)$blk['userid'] === $id) $blocked[(int)$blk['profileid']]['you_blocked'] = true;
+                if ((int)$blk['profileid'] === $id) $blocked[(int)$blk['userid']]['they_blocked'] = true;
             }
         }
-
-        /*foreach ($users as $c_user_id => $c_user) {
-			if(!empty($c_user->profile)) {
-				if($c_user->profile->private_profile && !User::isFollowing($c_user_id) && $c_user_id !== $id) {
-					$privated[$c_user_id] = true;
-				}
-			}
-        }*/
     }
 
+    $lookup = [];
 	foreach($rows as $row) {
 		$actions = [
 			'reply' => false,
@@ -735,9 +733,9 @@ function fetch_comments(int $model_id, string $csrf): mixed {
 			$actions = [
 				'reply' => true,
 				'fav' => true,
-				'edit' => trim($id) === trim($c_user_id) ? true : false,
-				'remove' => (trim($id) === trim($c_user_id) || $is_admin) ? true : false,
-				'report' => (trim($id) === trim($c_user_id) && !$is_admin) ? true : false,
+				'edit' => $id === $c_user_id ? true : false,
+				'remove' => ($id === $c_user_id || $is_admin) ? true : false,
+				'report' => ($id === $c_user_id && !$is_admin) ? true : false,
 			];
 		}
 
@@ -750,7 +748,7 @@ function fetch_comments(int $model_id, string $csrf): mixed {
             'verified' => $row['verified_badge'] ?? false,
             'is_op' => $row['is_op'] ?? 0,
             'picture' => $row['picture_small'] ?? User::gravatar($row['email']),
-            'banned' => $row['suspended'] ?? false,
+            'banned' => $row['user_banned'] ?? false,
             'removed' => !$row['userid'] ? true : false,
 			'you_blocked' => $blocked[$c_user_id]['you_blocked'] ?? false,
 			'they_blocked' => $blocked[$c_user_id]['they_blocked'] ?? false,
@@ -852,18 +850,22 @@ function fetch_comments(int $model_id, string $csrf): mixed {
         $valid = null;
     }
 
-    foreach ($lookup as $id => $comment) {
+    $tree = [];
+    foreach ($lookup as $cid => $comment) {
         if (!$comment['parent']) {
-            $tree[$id] = &$lookup[$id];
-        } else {
-            if (isset($lookup[$comment['parent']])) {
-                $lookup[$comment['parent']]['children'][] = &$lookup[$id];
-            }
+            $tree[$cid] = &$lookup[$cid];
+        } elseif (isset($lookup[$comment['parent']])) {
+            $lookup[$comment['parent']]['children'][] = &$lookup[$cid];
         }
+    }
+    unset($comment);
+
+    if ($focus_parent) {
+        return $lookup[$focus_parent]['children'] ?? [];
     }
 
     $comResult->free();
-    return json_encode($tree); 
+    return $tree; 
 }
 
 /**
@@ -913,24 +915,27 @@ function add_comment($model_id, $csrf, $comment, $parent) {
     }
 
     $id = $current_user->id ?? 0;
+    $root_id = null;
+    $depth = 0;
 
     if($current_user->verify_token != NULL) {
         return ['success' => false, 'error' => ErrorRegistry::get('comment', 'unverified')];
     }
 
-    $cooldown_stmt = $conn->prepare("SELECT date FROM comments WHERE user = ? AND date >= UNIX_TIMESTAMP() - 120 LIMIT 1");
-    $cooldown_stmt->execute([$id]);
-    $cooldown_res = $cooldown_stmt->get_result();
-    $last_time = $cooldown_res->fetch_assoc()['date'] ?? null;
+    if(!$current_user->admin) {
+        $cooldown_stmt = $conn->prepare("SELECT date FROM comments WHERE user = ? AND date >= UNIX_TIMESTAMP() - 120 LIMIT 1");
+        $cooldown_stmt->execute([$id]);
+        $cooldown_res = $cooldown_stmt->get_result();
+        $last_time = $cooldown_res->fetch_assoc()['date'] ?? null;
 
-    if(!empty($last_time)) {
-        $remaining = 120 - (time() - $last_time);
-        return ['success' => false, 'error' => ErrorRegistry::get('comment', 'cooldown_active', [$remaining])];
+        if(!empty($last_time)) {
+            $remaining = 120 - (time() - $last_time);
+            return ['success' => false, 'error' => ErrorRegistry::get('comment', 'cooldown_active', [$remaining])];
+        }
     }
 
     $stmt_cre = $conn->prepare("SELECT user, replies_enabled FROM model WHERE id = ? AND removed = 0");
-    $stmt_cre->bind_param("i", $model_id);
-    $stmt_cre->execute();
+    $stmt_cre->execute([$model_id]);
     $res = $stmt_cre->get_result();
 
     if($res->num_rows === 0) {
@@ -940,13 +945,12 @@ function add_comment($model_id, $csrf, $comment, $parent) {
 
     $userid = $row['user'] ?? null;
 
-    if(!$row['replies_enabled']) {
+    if(!$current_user->admin && !$row['replies_enabled']) {
         return ['success' => false, 'error' => ErrorRegistry::get('creation', 'comments_disabled')];
     }
 
     $stmt_blocked = $conn2->prepare("SELECT * FROM user_blocks WHERE (userid = ? AND profileid = ?) OR (profileid = ? AND userid = ?)");
-    $stmt_blocked->bind_param("iiii", $id, $userid, $id, $userid);
-    $stmt_blocked->execute();
+    $stmt_blocked->execute([$id, $userid, $id, $userid]);
     $result = $stmt_blocked->get_result();
 
     if($result->num_rows !== 0) {
@@ -960,20 +964,21 @@ function add_comment($model_id, $csrf, $comment, $parent) {
     }
 
     if(!empty($parent)) {
-        $stmt_reply = $conn->prepare("SELECT user FROM comments WHERE id = ? AND hidden = 0");
-        $stmt_reply->bind_param("i", $parent);
-        $stmt_reply->execute();
+        $stmt_reply = $conn->prepare("SELECT user, root_id, depth FROM comments WHERE id = ? AND hidden = 0");
+        $stmt_reply->execute([$parent]);
         $result = $stmt_reply->get_result();
 
         if($result->num_rows === 0) {
             return ['success' => false, 'error' => ErrorRegistry::get('comment', 'reply_not_found')];
         }
 
-        $c_user = $result->fetch_assoc()['user'];
+        $parent_row = $result->fetch_assoc();
+        $c_user = $parent_row['user'];
+        $root_id = $parent_row['root_id'] ?: $parent; //fallback to parent id if parent's root_id is not set
+        $depth = (int)$parent_row['depth'] + 1;
 
         $stmt_blocked = $conn2->prepare("SELECT * FROM user_blocks WHERE (userid = ? AND profileid = ?) OR (profileid = ? AND userid = ?)");
-        $stmt_blocked->bind_param("iiii", $id, $c_user, $id, $c_user);
-        $stmt_blocked->execute();
+        $stmt_blocked->execute([$id, $c_user, $id, $c_user]);
         $result = $stmt_blocked->get_result();
 
         if($result->num_rows !== 0) {
@@ -1001,17 +1006,19 @@ function add_comment($model_id, $csrf, $comment, $parent) {
     $is_op = $id === $userid ? 1 : 0;
     $comment = Formatter::prepare($comment);
 
-    $sql = "INSERT INTO comments (user, model, comment, parent, date, is_op) VALUES (?, ?, ?, ?, ?, ?) LIMIT 1";
-    $stmt2 = $conn->prepare($sql);
-    $stmt2->bind_param("iisisi", $id, $model_id, $comment, $parent, $date, $is_op);
+    $stmt2 = $conn->prepare("INSERT INTO comments (user, model, comment, parent, root_id, depth, date, is_op) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt2->bind_param("iisiiiii", $id, $model_id, $comment, $parent, $root_id, $depth, $date, $is_op);
 
     if ($stmt2->execute()) {
         $last_id = $conn->insert_id;
         $stmt2->close();
 
+        if (empty($parent)) {
+            $conn->query("UPDATE comments SET root_id = {$last_id} WHERE id = {$last_id}");
+        }
+
         $stmtCountUpd = $conn->prepare("UPDATE model SET replies = replies + 1 WHERE id = ?");
-        $stmtCountUpd->bind_param("i", $model_id);
-        $stmtCountUpd->execute();
+        $stmtCountUpd->execute([$model_id]);
         $stmtCountUpd->close();
 
         $stmtCountGet = $conn->prepare(
@@ -1023,11 +1030,11 @@ function add_comment($model_id, $csrf, $comment, $parent) {
             AND c.hidden = 0"
         );
 
-        $stmtCountGet->bind_param("ii", $last_id, $model_id);
-        $stmtCountGet->execute();
+        $stmtCountGet->execute([$last_id, $model_id]);
         $result = $stmtCountGet->get_result();
-        $reply_count = $result->fetch_assoc()['replies'] ?? 0;
-        $favs_count = $result->fetch_assoc()['votes'] ?? 0; //the rare case that someone favorites a comment right after publish. it is (technically) possible.
+        $counts = $result->fetch_assoc();
+        $reply_count = $counts['replies'] ?? 0;
+        $favs_count = $counts['votes'] ?? 0; //the rare case that someone favorites a comment right after publish. it is (technically) possible.
 
         $notifications = new Notifications($conn2);
         $notifications->subscribe($id, 'comment', $model_id);
@@ -1039,9 +1046,6 @@ function add_comment($model_id, $csrf, $comment, $parent) {
             $notifications->notify_subscribers('comment_reply', $parent, $id);
         }
 
-        $cre_comments = json_decode(fetch_comments($model_id, $_SESSION['csrf']), true) ?? [];
-        $added_comment = comment_find_by_id($cre_comments, $last_id) ?? [];
-
         return [
             'success' => true,
             'message' => 'Comment sent!',
@@ -1052,7 +1056,9 @@ function add_comment($model_id, $csrf, $comment, $parent) {
                 'text_og' => htmlspecialchars($comment),
                 'parent' => $parent,
                 'date' => time_ago(date('Y-m-d H:i:s', $date)),
-                'favs' => $favs_count
+                'favs' => $favs_count,
+                'root_id' => $root_id,
+                'depth' => $depth,
             ],
             'user' => [
                 'id' => $id,

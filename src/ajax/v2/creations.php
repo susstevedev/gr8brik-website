@@ -85,8 +85,7 @@ if(isset($_GET['comments'])) {
     $model_id = $model_id_new ?? ($model_id_legacy ?? null);
 
     $comment_data = fetch_comments($model_id, $_SESSION['csrf']);
-    echo $comment_data;
-    exit;
+    exit(json_encode($comment_data));
 }
 
 if(isset($_POST['comment'])) {
