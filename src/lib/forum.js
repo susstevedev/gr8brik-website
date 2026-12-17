@@ -99,10 +99,7 @@
 				$.ajax({
 					url: '',
 					type: 'POST',
-					data: {
-						comment: true,
-						commentbox: newText
-					},
+					data: $("#commentboxcontainer").serialize(),
 					dataType: 'json',
 					success: function(response) {
 						if(response.success && response.id) {

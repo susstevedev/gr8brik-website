@@ -299,4 +299,213 @@ function RandomWord() {
         exit($e->getMessage());
     }
 }
+
+class AnotherForumRefactor {
+    public mysqli $db_forum;
+    public mysqli $db_user;
+
+    public function __construct($db_forum, $db_user) {
+        $this->db_forum = $db_forum;
+        $this->db_user = $db_user;
+    }
+
+    /**
+     * Retreive a thread
+     */
+    public function get(int $threadID) {
+        $dbf = DB_NAME3;
+        $dbu = DB_NAME;
+
+        $stmt = $this->db_forum->prepare(
+            "SELECT t.id, t.userid, t.category, t.title, t.created, t.views, t.is_locked, t.is_pinned, u.username, p.picture, c.name AS cat_name, c.slug AS cat_slug
+            FROM {$dbf}.forum_threads t
+            INNER JOIN {$dbf}.forum_categories c
+            ON c.id = t.category
+            LEFT JOIN {$dbu}.users u
+            ON u.id = t.userid AND u.deactive IS NULL
+            LEFT JOIN {$dbu}.user_profiles p
+            ON p.userid = t.userid
+            WHERE t.id = ?
+            AND t.is_removed = 0
+            AND u.suspended = 0"
+        );
+        $stmt->bind_param("i", $threadID);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $post_row = $result->fetch_assoc();
+
+        if (!$post_row) {
+            http_response_code(404);
+            return ['success' => false, 'error' => "This conversation does not exist."];
+        }
+
+        $title = $post_row['title'];
+        $user_id = $post_row['userid'];
+        $date = $post_row['created'];
+        $views = $post_row['views'];
+        $category_name = $post_row['cat_name'];
+        $category_slug = $post_row['cat_slug'];
+        $user_name = $post_row['username'] ?? null;
+        $user_picture = $post_row['picture'] ?? null;
+
+        if (!isset($_SESSION['viewed_post_ids'])) {
+            $_SESSION['viewed_post_ids'] = [];
+        }
+
+        if (!in_array($threadID, $_SESSION['viewed_post_ids'])) {
+            $view_stmt = $this->db_forum->prepare("UPDATE forum_threads SET views = views + 1 WHERE id = ?");
+            $view_stmt->bind_param("i", $threadID);
+            $view_stmt->execute();
+            $_SESSION['viewed_post_ids'][] = $threadID;
+        }
+
+        //you would probably like to know what categories exist
+        //in the database table it should be an enum with the values
+        //'pinned','pinnedLocked','deleted','nolist','locked','general'
+        //pinned = pinned to top of index page
+        //pinnedLocked = like pinned but locked from new replies
+        //locked = locked from new replies
+        //general = should be the default for new threads
+        //nolist = unlisted
+        //deleted = removed by admin
+
+        //edit 12/16/26 rest in piss old forum schema
+
+        return [
+            'success' => true,
+            'id' => $threadID,
+            'user' => [
+                'id' => $user_id,
+                'name' => $user_name,
+                'picture' => $user_picture,
+            ],
+            'date' => $date,
+            'views' => $views,
+            'category' => [
+                'name' => $category_name,
+                'slug' => $category_slug,
+            ],
+            'title' => $title,
+            'is_locked' => $post_row['is_locked'],
+            'is_pinned' => $post_row['is_pinned']
+        ];
+    }
+
+    public function threadReplies($threadID, $page) {
+        global $page_limit, $current_user;
+
+        $dbf = DB_NAME3;
+        $dbu = DB_NAME;
+
+        $offset = ($page - 1) * $page_limit;
+        $rows = [];
+        $posts = [];
+        $blocked = [];
+
+        $stmt = $this->db_forum->prepare(
+            "SELECT t.id, t.content, t.created, t.edited, t.userid, u.username, u.admin AS user_admin, p.picture AS profile_picture, p.verified_badge, p.private_profile
+            FROM {$dbf}.forum_posts t
+            LEFT JOIN {$dbu}.users u
+            ON u.id = t.userid
+            LEFT JOIN {$dbu}.user_profiles p
+            ON p.userid = t.userid
+            WHERE t.thread = ?
+            AND t.is_removed = 0
+            AND u.deactive IS NULL
+            AND u.verify_token IS NULL
+            AND u.suspended = 0
+            ORDER BY created ASC
+            LIMIT ? OFFSET ?"
+        );
+        $stmt->bind_param("iii", $threadID, $page_limit, $offset);
+        $stmt->execute();
+        $result = $stmt->get_result();
+
+        while ($row = $result->fetch_assoc()) {
+            $rows[$row['id']] = $row;
+        }
+
+        if (!empty($rows)) {
+            $userIds = array_column($rows, 'userid');
+
+            if (loggedin()) {
+                $placeholders = implode(',', array_fill(0, count($userIds), '?'));
+                $params = array_merge($userIds, $userIds);
+                $types = str_repeat('i', count($params));
+
+                $stmt = $this->db_user->prepare(
+                    "SELECT userid, profileid
+                    FROM user_blocks
+                    WHERE userid IN ($placeholders)
+                    OR profileid IN ($placeholders)"
+                );
+                $stmt->bind_param($types, ...$params);
+                $stmt->execute();
+                $result = $stmt->get_result();
+
+                while ($row = $result->fetch_assoc()) {
+                    $block_userid = (int)$row['userid'];
+                    $block_profileid = (int)$row['profileid'];
+
+                    //A user in our list blocked someone else
+                    if (isset($userIds[$block_userid]) && $block_userid !== $block_profileid) {
+                        $blocked[$block_profileid]['you_blocked'] = true;
+                    }
+
+                    //Someone else blocked a user in our list
+                    if (isset($userIds[$block_profileid]) && $block_profileid !== $block_userid) {
+                        $blocked[$block_profileid]['they_blocked'] = true;
+                    }
+                }
+            }
+
+            foreach ($rows as $id => $row) {
+                $post_valid = true;
+				$date = $row['created'] ?? null;
+				$edited = $row['edited'] ?? null;
+
+				$user_id = $row['userid'] ?? null;
+				$username = $row['username'] ?? '[deleted]';
+
+                $user_blocked = isset($blocked[$user_id]['they_blocked']) ? true : false;
+
+                if ($user_blocked) {
+                    $message = ErrorRegistry::get('topic_reply', 'user_blocked');
+                    $post_valid = false;
+                }
+
+                if($post_valid) {
+                    $posts[$id] = [
+                        'success' => true,
+                        'id' => $id,
+                        'username' => $username,
+                        'user_reply_count' => userreplycount($user_id),
+                        'user_admin' => $row['user_admin'] ?? false,
+                        'profile_picture' => $row['profile_picture'] ?? '/img/no_image.png',
+                        'verify_badge' => $row['verified_badge'] ?? false,
+                        'is_private' => $row['private_profile'] ?? false,
+                        'content' => $row['content'] ?? '?',
+                        'content_formatted' => Formatter::render($row['content'] ?? '?'),
+                        'can_modify' => ($current_user->admin || trim($current_user->id) === trim($user_id)),
+                        'date' => $date,
+                        'edited' => $edited
+                    ];
+                } else {
+                    $posts[$id] = [
+                        'success' => false,
+                        'id' => $id,
+                        'error' => [
+                            'message' => $message ?? null
+                        ],
+                    ];
+                }
+            }
+        } else {
+            http_response_code(404);
+            return [];
+        }
+
+        return $posts;
+    }
+}
 ?>
