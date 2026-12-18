@@ -253,32 +253,23 @@ if (isset($_GET['feature_v3'])) {
             $query = trim($is_names ? $_GET['t'] : $_GET['tid']);
             $tags = array_filter(array_map('trim', explode(',', $query)));
 
-            /*$tags_sql_begin = "SELECT
-                m.id, m.name, m.screenshot, m.date, m.views, m.replies, m.likes, m.size,
-                u.username, u.email, u.id AS userid, u.admin AS useradmin, p.picture_small AS profile_picture
-                FROM {$dbc}.model m
-                LEFT JOIN {$dbu}.users u
-                ON u.id = m.user
-                LEFT JOIN {$dbu}.user_profiles p
-                ON p.userid = m.user
-                JOIN {$dbc}.model_tags mt ON m.id = mt.model_id
-                JOIN {$dbc}.tags t ON t.id = mt.tag_id
-                WHERE t.%s IN (%s)
-                AND m.visibility = 'public'
-                AND u.deactive IS NULL
-                LIMIT 12 OFFSET {$offset}";*/
-
             if (!empty($tags)) {
                 $placeholders = implode(', ', array_fill(0, count($tags), '?'));
+                $types = str_repeat('s', count($tags));
+
+                $tag_name_sql = "SELECT (SELECT GROUP_CONCAT(DISTINCT tag_name ORDER BY tag_name ASC SEPARATOR ', ')
+                    FROM {$dbc}.tags
+                    WHERE %s IN ($placeholders)) AS tag_names";
+                $stmt = $conn2->prepare($is_names ? sprintf($tag_name_sql, 'tag_name') : sprintf($tag_name_sql, 'id'));
+                $stmt->bind_param($types, ...$tags);
+                $stmt->execute();
+                $tag_names = $stmt->get_result()->fetch_assoc()['tag_names'];
 
                 $tags_sql_begin =
                 "SELECT DISTINCT
                     m.id, m.name, m.screenshot, m.date, m.views, m.replies, m.likes, m.size,
                     u.username, u.email, u.id AS userid, u.admin AS useradmin,
-                    p.picture_small AS profile_picture,
-                    (SELECT GROUP_CONCAT(DISTINCT tag_name ORDER BY tag_name ASC SEPARATOR ', ')
-                    FROM {$dbc}.tags
-                    WHERE %s IN ($placeholders)) AS tag_names
+                    p.picture_small AS profile_picture
                 FROM {$dbc}.model m
                 LEFT JOIN {$dbu}.users u ON u.id = m.user
                 LEFT JOIN {$dbu}.user_profiles p ON p.userid = m.user
@@ -294,16 +285,13 @@ if (isset($_GET['feature_v3'])) {
                 ORDER BY m.date DESC
                 LIMIT 12 OFFSET {$offset}";
 
-                $sql = $is_names ? vsprintf($tags_sql_begin, ['tag_name', 'tag_name']) : vsprintf($tags_sql_begin, ['id', 'id']);
-                $stmt = $conn2->prepare($sql);
-                $types = str_repeat('ss', count($tags));
-                $stmt->bind_param($types, ...$tags, ...$tags);
+                $stmt = $conn2->prepare($is_names ? sprintf($tags_sql_begin, 'tag_name') : sprintf($tags_sql_begin, 'id'));
+                $stmt->bind_param($types, ...$tags);
                 $stmt->execute();
                 $result2 = $stmt->get_result();
-                $rows = $result2->fetch_all(MYSQLI_ASSOC);
 
-                if(isset($rows[0])) {
-                    echo '<div class="w3-col s12"><p>Creations tagged <b>' . $rows[0]['tag_names'] . '</b></p></div>';
+                if($result2->num_rows > 0) {
+                    echo '<div class="w3-col s12"><p>Creations tagged <b>' . $tag_names . '</b></p></div>';
                 }
             }
         }
@@ -336,9 +324,9 @@ if (isset($_GET['feature_v3'])) {
             <?php endif; ?><br />
 
             <?php
-                $rows = isset($rows) ? $rows : $result2->fetch_all(MYSQLI_ASSOC); //hack for tags
+                //$rows = isset($rows) ? $rows : $result2->fetch_all(MYSQLI_ASSOC); //hack for tags
 
-                foreach($rows as $row):
+                foreach($result2->fetch_all(MYSQLI_ASSOC) as $row):
                     if (empty($row['name'])) {
                         $row['name'] = ($row['username'] ?? 'User') . "'s creation";
                     }

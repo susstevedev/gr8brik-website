@@ -24,13 +24,21 @@ RewriteRule ^modeler/?$ /mod/new/index.html [QSA,L]
 RewriteRule ^users/([0-9]+)/?$ /profile.php?id=$1 [QSA,L]
 RewriteRule ^@([^/]+)$ /profile.php?name=$1 [B,QSA,L]
 
-RewriteRule ^build/([0-9]+)/?$ /creation.php?id=$1 [QSA,L]
+RewriteRule ^build/([0-9]+)/?$ /legacy.php?creation=true&id=$1 [L,R=301]
 RewriteRule ^creations/([0-9]+)/?$ /creation.php?id=$1 [QSA,L]
 RewriteRule ^tags/([^/]+)$ /list.php?tid=$1 [QSA,L]
 
 RewriteRule ^img/cre/([0-9]+)(.*)/?$ /ajax/creationFile?image=true&creId=$1 [QSA,L]
 
-RewriteRule ^topic/([0-9]+)/?$ /com/view.php?id=$1 [QSA,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^com/([^/]+)/([^/]+)(?:/([0-9]+))?/?$ /com/view.php?cat=$1&id=$2&p=$3 [QSA,L]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^com/([^/]+)/?$ /com/index.php?cat=$1 [QSA,L]
+
+RewriteRule ^topic/([0-9]+)/?$ /legacy.php?forum=true&id=$1 [L,R=301]
 
 RewriteRule ^acc/users/images/([0-9]+)/?$ /ajax/image.php?imgbb_image=true&id=$1 [QSA,L]
 

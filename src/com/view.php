@@ -12,9 +12,9 @@ $conn = Database::get(DB_NAME3);
 $conn2 = Database::get(DB_NAME);
 $forumo = new AnotherForumRefactor($conn, $conn2);
 
-$post_id = htmlspecialchars($_GET['id']);
-
-$post_row = $forumo->get($post_id);
+$post_id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+$cat_slug = isset($_GET['cat']) ? $_GET['cat'] : 'general';
+$post_row = $forumo->get($post_id, $cat_slug);
 
 if(isset($post_row['success']) && $post_row['success'] === true) {
 	$title = $post_row['title'] ?? 'Unnamed Topic';
@@ -24,7 +24,6 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 	$views = $post_row['views'] ?? 0;
 	$category_name = $post_row['category']['name'] ?? null;
 	$category_slug = $post_row['category']['slug'] ?? null;
-	$edit_date = $post_row['edit_date'] ?? null;
 
 	if (isset($_POST['comment_edit'])) {
 		header('Content-Type: Application/JSON');
@@ -159,10 +158,9 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 			exit;
 		}
 
-		$date = date("Y-m-d H:i:s");
-		$sql = "INSERT INTO forum_posts (userid, thread, content, created) VALUES (?, ?, ?, ?)";
+		$sql = "INSERT INTO forum_posts (userid, thread, content, created) VALUES (?, ?, ?, NOW())";
 		$stmt2 = $conn->prepare($sql);
-		$stmt2->bind_param("iiss", $id, $threadId, $comment, $date);
+		$stmt2->bind_param("iiss", $id, $threadId, $comment);
 
 		if (!$stmt2->execute()) {
 			echo json_encode(['success' => false, 'message' => 'An error has occured. Please try again later.']);
@@ -212,7 +210,7 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
     $limit = 10;
     $offset = ($page - 1) * $limit;
 
-	$counts = getreplycount($post_id);
+	$counts = $forumo->threadReplyCount($post_id);
 	$reply_count = $counts['replies'];
 	$total_pages = $counts['total_pages'];
 
@@ -226,7 +224,7 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 
     <div class='gr8-theme w3-container w3-light-grey w3-card-4 w3-round-small'>
         <h2><?= $title ?></h2>
-        <h4>By <a href='/@<?= urlencode($username) ?>'>@<?= $username ?></a> on <?= $date ?><?= $edit_date ? ", edited {$edit_date}" : null ?>. <?= $views ?> total views.</h4>
+        <h4>By <a href='/@<?= urlencode($username) ?>'><?= $username ?></a> on <?= $date ?>. <?= $views ?> total views.</h4>
         <h4><?= $reply_count ?> replies, <?= $total_pages ?> pages, on page <?= $page ?>, in <a href="/com/<?= $category_slug ?>"><?= $category_name ?></a></h4>
     </div><br />
 
@@ -241,6 +239,8 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 				$hasBadge = $row['verify_badge'];
 				$isPrivate = $row['is_private'];
 				$pfp = $row['profile_picture'];
+
+				if($row['success'] !== false) {
     		?>
 
 			<div id="comment-<?php echo $row['id'] ?>" class="reply w3-row" style="display:flex;width:100%;">
@@ -290,12 +290,15 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 				</div>
 			</div><br />
 
-        <?php } ?>
-			<a class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo" href="?p=<?= $page - 1 ?>">Back</a>
-			<a class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo" href="?p=<?= $page + 1 ?>">Next</a>
+        <?php
+				}
+			}
+		?>
+			<a class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo" href="/com/<?= $cat_slug ?>/<?= $post_id ?>/<?= $page - 1 ?>">Back</a>
+			<a class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo" href="/com/<?= $cat_slug ?>/<?= $post_id ?>/<?= $page + 1 ?>">Next</a>
 	<?php } else { ?>
 		<p>No replies yet.</p><br />
-		<a class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo" href="?p=<?= $page - 1 ?>">Back</a>
+		<a class="w3-btn w3-blue w3-hover-opacity w3-round-small w3-border w3-border-indigo" href="/com/<?= $cat_slug ?>/<?= $post_id ?>/<?= $page - 1 ?>">Back</a>
 	<?php } ?>
 
     <hr />

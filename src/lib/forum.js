@@ -114,20 +114,19 @@
 			
 			$(document).on('click', '#create-topic', function(event) {
 				event.preventDefault();
+
 				var title = $('input[name="title"]').val().trim();
 				var textbody = $('textarea[name="description"]').val().trim();
+				var category = $('[name="category"]').val();
 
 				$.ajax({
 					url: '',
 					type: 'POST',
-					data: {
-						createTopic: true,
-						title: title,
-						description: textbody,
-					},
+					data: { createTopic: true, title: title, description: textbody, category: category },
 					dataType: 'json',
 					success: function(response) {
 						if(response.success && response.topic) {
+							alert(response.message);
 							window.location.href = response.topic.url;
 						} else if(response.message) {
 							alert(response.message);

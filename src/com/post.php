@@ -4,11 +4,16 @@
 	require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/notifications.php';
 	require_once $_SERVER['DOCUMENT_ROOT'] . '/const/forum.php';
 
+	$conn = Database::get(DB_NAME3);
+	$conn2 = Database::get(DB_NAME);
+	$forumo = new AnotherForumRefactor($conn, $conn2);
+
 	if(isset($_POST['createTopic'])) {
 		$title = $_POST['title'] ?? '';
-		$post = $_POST['description'] ?? '';
+		$body = $_POST['description'] ?? '';
+		$categorySlug = $_POST['category'] ?? '';
 
-		$res = createtopic($title, $post);
+		$res = $forumo->createThread($title, $body, $categorySlug);
 
 		if($res->success && $res->message) {
 			echo json_encode([
@@ -54,6 +59,15 @@
 				<p>
 					<label for="description">Post body</label><br />
 					<textarea name="description" rows="4" cols="50" placeholder="Post body" min="1" max="1000" required><?php echo $description ?></textarea>
+				</p>
+
+				<p>
+					<label for="category">Category</label><br />
+					<select name="category" title="pick a category"> 
+						<?php foreach($forumo->getAllCategories() as $id => $row) { ?>
+							<option value="<?= $row["slug"] ?>"><?= $row["name"] ?> (<?= $id ?>)</option> 
+						<?php } ?>
+					</select>
 				</p>
 
 				<p>

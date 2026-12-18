@@ -14,258 +14,6 @@ if (loggedin()) {
     $id = $current_user->id ?? 0;
 }
 
-function gettopic($conn, $post_id) {
-    $dbf = DB_NAME3;
-    $dbu = DB_NAME;
-
-    $stmt = $conn->prepare(
-        "SELECT t.id, t.userid, u.username, p.picture, t.title, t.timestamp, t.edited, t.views, t.status
-        FROM {$dbf}.messages t
-        INNER JOIN {$dbu}.users u
-        ON u.id = t.userid
-        LEFT JOIN {$dbu}.user_profiles p
-        ON p.userid = t.userid
-        WHERE t.id = ?
-        AND (t.parent IS NULL OR t.parent = 0)
-        AND t.deleted_at IS NULL
-        AND u.deactive IS NULL
-        AND u.suspended = 0"
-    );
-    $stmt->bind_param("i", $post_id);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    $post_row = $result->fetch_assoc();
-
-    if (!$post_row) {
-        http_response_code(404);
-        return ['success' => false, 'error' => "This conversation does not exist."];
-    }
-
-    $title = $post_row['title'];
-    $user_id = $post_row['userid'];
-    $date = $post_row['timestamp'];
-    $views = $post_row['views'];
-    $category = $post_row['status'];
-    $edit_date = $post_row['edited'] ?? null;
-
-    $user_name = $post_row['username'] ?? null;
-    $user_picture = $post_row['picture'] ?? null;
-
-    if (!isset($_SESSION['viewed_post_ids'])) {
-        $_SESSION['viewed_post_ids'] = [];
-    }
-
-    if (!in_array($post_id, $_SESSION['viewed_post_ids'])) {
-        $view_stmt = $conn->prepare("UPDATE messages SET views = views + 1 WHERE id = ?");
-        $view_stmt->bind_param("i", $post_id);
-        $view_stmt->execute();
-        $_SESSION['viewed_post_ids'][] = $post_id;
-    }
-
-    if ($category === "deleted") {
-        http_response_code(404);
-        return ['success' => false, 'error' => "This conversation has been removed because it violated our <a href='/rules'>rules</a>."];
-    }
-
-    //you would probably like to know what categories exist
-    //in the database table it should be an enum with the values
-    //'pinned','pinnedLocked','deleted','nolist','locked','general'
-    //pinned = pinned to top of index page
-    //pinnedLocked = like pinned but locked from new replies
-    //locked = locked from new replies
-    //general = should be the default for new threads
-    //nolist = unlisted
-    //deleted = removed by admin
-
-    $data = [
-        'success' => true,
-        'id' => $post_id,
-        'user' => [
-            'id' => $user_id,
-            'name' => $user_name,
-            'picture' => $user_picture,
-        ],
-        'date' => $date,
-        'edit_date' => $edit_date,
-        'views' => $views,
-        'category' => $category,
-        'title' => $title,
-    ];
-
-    return $data ?? [];
-}
-
-function getreplies($post_id, $page) {
-    global $page_limit, $conn, $user_conn;
-
-    $dbf = DB_NAME3;
-    $dbu = DB_NAME;
-
-    $offset = ($page - 1) * $page_limit;
-    $rows = [];
-    $blocked = [];
-
-    $stmt = $conn->prepare(
-        "SELECT t.id, t.parent, t.content, t.timestamp, t.edited, u.id AS userid, u.username, u.admin AS user_admin, u.email AS user_email, p.picture, p.verified_badge, p.private_profile
-        FROM {$dbf}.messages t
-        LEFT JOIN {$dbu}.users u
-        ON u.id = t.userid
-        LEFT JOIN {$dbu}.user_profiles p
-        ON p.userid = t.userid
-        WHERE (t.parent = ? OR t.id = ?)
-        AND t.deleted_at IS NULL
-        AND u.deactive IS NULL
-        AND u.suspended = 0
-        ORDER BY timestamp ASC
-        LIMIT ? OFFSET ?"
-    );
-    $stmt->bind_param("iiii", $post_id, $post_id, $page_limit, $offset);
-    $stmt->execute();
-    $result = $stmt->get_result();
-
-    while ($row = $result->fetch_assoc()) {
-        $rows[$row['id']] = $row;
-    }
-
-    if (!empty($rows)) {
-        $userIds = array_column($rows, 'userid');
-
-        if (loggedin()) {
-            $placeholders = implode(',', array_fill(0, count($userIds), '?'));
-            $params = array_merge($userIds, $userIds);
-            $types = str_repeat('i', count($params));
-
-            $stmt = $user_conn->prepare(
-                "SELECT userid, profileid
-                FROM user_blocks
-                WHERE userid IN ($placeholders)
-                OR profileid IN ($placeholders)"
-            );
-            $stmt->bind_param($types, ...$params);
-            $stmt->execute();
-            $result = $stmt->get_result();
-
-            while ($row = $result->fetch_assoc()) {
-                $block_userid = (int)$row['userid'];
-                $block_profileid = (int)$row['profileid'];
-
-                //A user in our list blocked someone else
-                if (isset($userIds[$block_userid]) && $block_userid !== $block_profileid) {
-                    $blocked[$block_profileid]['you_blocked'] = true;
-                }
-
-                //Someone else blocked a user in our list
-                if (isset($userIds[$block_profileid]) && $block_profileid !== $block_userid) {
-                    $blocked[$block_profileid]['they_blocked'] = true;
-                }
-            }
-        }
-    } else {
-        http_response_code(404);
-        return [];
-    }
-
-    return [
-        'blocked' => $blocked,
-        'rows' => $rows,
-    ];
-}
-
-function createtopic($title, $post) {
-	global $id, $conn, $user_conn;
-	$Response = new stdClass();
-
-	if (loggedin()) {
-		$title = $_POST['title'] ?? '';
-		$post = Formatter::prepare($_POST['description'] ?? '');
-		$date = date("Y-m-d H:i:s");
-		$now = time();
-		$category = 'general';
-
-        if (!empty($post) && !empty($title)) {
-            $conn = Database::get(DB_NAME3);
-			$conn2 = Database::get(DB_NAME);
-
-            $stmt = $conn->prepare("INSERT INTO messages (userid, title, last_active_time, status, content, timestamp) VALUES (?, ?, ?, ?, ?, ?)");
-
-            if ($stmt) {
-                $stmt->bind_param("isisss", $id, $title, $now, $category, $post, $date);
-                if ($stmt->execute()) {
-                    $Response->topicId = $conn->insert_id;
-
-					$notifications = new Notifications($conn2);
-					$notifications->subscribe($id, 'forum_reply', $Response->topicId);
-
-					$Response->success = true;
-					$Response->message = "Topic Posted";
-					$Response->url = "/topic/" . $Response->topicId;
-
-					return $Response;
-                } else {
-                    $msg = $stmt->error;
-                }
-                $stmt->close();
-            } else {
-                $msg = $conn->error;
-            }
-            $conn->close();
-        } else {
-            $msg = "Post body or title is empty.";
-        }
-    } else {
-        $msg = "Please login to post.";
-    }
-	
-	$Response->success = false;
-	$Response->message = $msg;
-	return $Response;
-}
-
-function getreplycount($post_id) {
-    global $page_limit, $conn;
-
-    $dbf = DB_NAME3;
-    $dbu = DB_NAME;
-
-    $sql =
-    "SELECT COUNT(*) as reply_count
-    FROM {$dbf}.messages m
-    INNER JOIN {$dbf}.messages t
-    ON t.id = ?
-    INNER JOIN {$dbu}.users u
-    ON u.id = t.userid
-    WHERE (m.parent = ? OR m.id = ?)
-    AND t.deleted_at IS NULL
-    AND m.deleted_at IS NULL
-    AND u.deactive IS NULL
-    AND u.suspended = 0";
-
-    $stmt = $conn->prepare($sql);
-    $stmt->execute([$post_id, $post_id, $post_id]);
-    $result = $stmt->get_result();
-
-    $reply_count = $result->fetch_assoc()['reply_count'] ?? 0;
-    $total_pages = ceil($reply_count / $page_limit);
-
-    return [
-        'replies' => $reply_count,
-        'total_pages' => $total_pages,
-    ];
-}
-
-function userreplycount(int $userid) : int {
-    global $conn;
-
-    $dbf = DB_NAME3;
-    $dbu = DB_NAME;
-
-    $stmt = $conn->prepare("SELECT COUNT(*) as reply_count FROM {$dbf}.messages m INNER JOIN {$dbu}.users u ON u.id = m.userid WHERE u.id = ? AND m.deleted_at IS NULL AND u.deactive IS NULL");
-    $stmt->execute([$userid]);
-    $result = $stmt->get_result();
-
-    return $result->fetch_assoc()['reply_count'] ?? 0;
-}
-
 /**
  * Return object that includes a random bullshit sentence (raw and markdown)
  */
@@ -312,7 +60,7 @@ class AnotherForumRefactor {
     /**
      * Retreive a thread
      */
-    public function get(int $threadID) {
+    public function get(int $threadID, string $threadCat) {
         $dbf = DB_NAME3;
         $dbu = DB_NAME;
 
@@ -320,7 +68,7 @@ class AnotherForumRefactor {
             "SELECT t.id, t.userid, t.category, t.title, t.created, t.views, t.is_locked, t.is_pinned, u.username, p.picture, c.name AS cat_name, c.slug AS cat_slug
             FROM {$dbf}.forum_threads t
             INNER JOIN {$dbf}.forum_categories c
-            ON c.id = t.category
+            ON c.slug = ? AND t.category = c.id
             LEFT JOIN {$dbu}.users u
             ON u.id = t.userid AND u.deactive IS NULL
             LEFT JOIN {$dbu}.user_profiles p
@@ -329,8 +77,7 @@ class AnotherForumRefactor {
             AND t.is_removed = 0
             AND u.suspended = 0"
         );
-        $stmt->bind_param("i", $threadID);
-        $stmt->execute();
+        $stmt->execute([$threadCat, $threadID]);
         $result = $stmt->get_result();
         $post_row = $result->fetch_assoc();
 
@@ -379,7 +126,7 @@ class AnotherForumRefactor {
                 'name' => $user_name,
                 'picture' => $user_picture,
             ],
-            'date' => $date,
+            'date' => date('M j, Y h:i a', strtotime($date)),
             'views' => $views,
             'category' => [
                 'name' => $category_name,
@@ -403,18 +150,15 @@ class AnotherForumRefactor {
         $blocked = [];
 
         $stmt = $this->db_forum->prepare(
-            "SELECT t.id, t.content, t.created, t.edited, t.userid, u.username, u.admin AS user_admin, p.picture AS profile_picture, p.verified_badge, p.private_profile
+            "SELECT t.id, t.content, t.created, t.edited, u.id AS userid, u.username, u.admin AS user_admin, p.picture AS profile_picture, p.verified_badge, p.private_profile
             FROM {$dbf}.forum_posts t
             LEFT JOIN {$dbu}.users u
-            ON u.id = t.userid
+            ON u.id = t.userid AND u.deactive IS NULL AND u.suspended = 0
             LEFT JOIN {$dbu}.user_profiles p
             ON p.userid = t.userid
             WHERE t.thread = ?
             AND t.is_removed = 0
-            AND u.deactive IS NULL
-            AND u.verify_token IS NULL
-            AND u.suspended = 0
-            ORDER BY created ASC
+            ORDER BY t.created ASC
             LIMIT ? OFFSET ?"
         );
         $stmt->bind_param("iii", $threadID, $page_limit, $offset);
@@ -467,7 +211,7 @@ class AnotherForumRefactor {
 				$user_id = $row['userid'] ?? null;
 				$username = $row['username'] ?? '[deleted]';
 
-                $user_blocked = isset($blocked[$user_id]['they_blocked']) ? true : false;
+                $user_blocked = !empty($user_id) && isset($blocked[$user_id]['they_blocked']) ? true : false;
 
                 if ($user_blocked) {
                     $message = ErrorRegistry::get('topic_reply', 'user_blocked');
@@ -479,13 +223,13 @@ class AnotherForumRefactor {
                         'success' => true,
                         'id' => $id,
                         'username' => $username,
-                        'user_reply_count' => userreplycount($user_id),
+                        'user_reply_count' => $this->userReplyCount($user_id),
                         'user_admin' => $row['user_admin'] ?? false,
                         'profile_picture' => $row['profile_picture'] ?? '/img/no_image.png',
                         'verify_badge' => $row['verified_badge'] ?? false,
                         'is_private' => $row['private_profile'] ?? false,
-                        'content' => $row['content'] ?? '?',
-                        'content_formatted' => Formatter::render($row['content'] ?? '?'),
+                        'content' => $row['content'],
+                        'content_formatted' => Formatter::render($row['content']),
                         'can_modify' => ($current_user->admin || trim($current_user->id) === trim($user_id)),
                         'date' => $date,
                         'edited' => $edited
@@ -506,6 +250,107 @@ class AnotherForumRefactor {
         }
 
         return $posts;
+    }
+
+    public function createThread(string $title, string $body, string $category) {
+        global $current_user;
+        $Response = new stdClass();
+
+        if (loggedin()) {
+            $title = $title ?? '';
+            $body = Formatter::prepare($body ?? '');
+
+            $stmt = $this->db_forum->prepare("SELECT id FROM forum_categories WHERE slug = ?");
+            $stmt->execute([$category]);
+            $result = $stmt->get_result();
+            $categoryID = $result->fetch_assoc()['id'] ?? null;
+
+            if ($categoryID) {
+                if (!empty($body) && !empty($title)) {
+                    $stmt = $this->db_forum->prepare("INSERT INTO forum_threads (userid, title, created, last_active, posted_by, category) VALUES (?, ?, NOW(), NOW(), ?, ?)");
+
+                    if ($stmt && $stmt->execute([$current_user->id, $title, $current_user->id, $categoryID])) {
+                        $Response->topicId = $this->db_forum->insert_id;
+
+                        $stmt = $this->db_forum->prepare("INSERT INTO forum_posts (thread, userid, content, created) VALUES (?, ?, ?, NOW())");
+                        $stmt->execute([$Response->topicId, $current_user->id, $body]);
+
+                        $notifications = new Notifications($this->db_user);
+                        $notifications->subscribe($current_user->id, 'forum_reply', $Response->topicId);
+
+                        $Response->success = true;
+                        $Response->message = "Topic Posted";
+                        $Response->url = "/topic/" . $Response->topicId;
+
+                        return $Response;
+                    } else {
+                        $msg = $stmt->error ?? $this->db_forum->error;
+                    }
+                } else {
+                    $msg = "Post body or title is empty.";
+                }
+            } else {
+                $msg = "Category \"{$category}\" does not exist.";
+            }
+        } else {
+            $msg = "Please login to post.";
+        }
+        
+        $Response->success = false;
+        $Response->message = $msg;
+        return $Response;
+    }
+
+    public function userReplyCount(?int $userid) : int {
+        $dbf = DB_NAME3;
+        $dbu = DB_NAME;
+
+        $stmt = $this->db_forum->prepare("SELECT COUNT(*) as reply_count FROM {$dbf}.forum_posts m INNER JOIN {$dbu}.users u ON u.id = m.userid WHERE u.id = ? AND m.is_removed = 0 AND u.deactive IS NULL");
+        $stmt->execute([$userid]);
+        $result = $stmt->get_result();
+
+        return $result->fetch_assoc()['reply_count'] ?? 0;
+    }
+
+    public function threadReplyCount($threadID) {
+        global $page_limit;
+
+        $sql =
+        "SELECT COUNT(*) as reply_count
+        FROM forum_posts m
+        WHERE m.thread = ?
+        AND m.is_removed = 0";
+
+        $stmt = $this->db_forum->prepare($sql);
+        $stmt->execute([$threadID]);
+        $result = $stmt->get_result();
+
+        $reply_count = $result->fetch_assoc()['reply_count'] ?? 0;
+        $total_pages = ceil($reply_count / $page_limit);
+
+        return [
+            'replies' => $reply_count,
+            'total_pages' => $total_pages,
+        ];
+    }
+
+    public function getAllCategories() {
+        $stmt = $this->db_forum->prepare("SELECT * FROM forum_categories");
+        $stmt->execute();
+        $result = $stmt->get_result();
+
+        $cat = [];
+        while ($row = $result->fetch_assoc()) {
+            $id = $row['id'];
+            $cat[$id] = [
+                'id' => $id,
+                'name' => $row['name'],
+                'slug' => $row['slug'],
+                'description' => $row['description']
+            ];
+        }
+
+        return $cat;
     }
 }
 ?>
