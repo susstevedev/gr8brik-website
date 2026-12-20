@@ -239,7 +239,7 @@ if (isset($_GET['feature_v3'])) {
             $query = trim($_GET['q']);
             $search = "%" . $conn2->real_escape_string(htmlspecialchars($query)) . "%";
 
-            $stmt = $conn2->prepare("{$sql_begin} AND (name LIKE ? OR description LIKE ?) LIMIT 12 OFFSET {$offset}");
+            $stmt = $conn2->prepare("{$sql_begin} AND (m.name LIKE ? OR m.description LIKE ?) LIMIT 12 OFFSET {$offset}");
             $stmt->bind_param('ss', $search, $search);
             $stmt->execute();
             $result2 = $stmt->get_result();

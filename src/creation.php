@@ -35,7 +35,12 @@
     }
 
     if (isset($data['message'])) {
-        $error = $data['message'];
+        if(http_response_code() === 404) {
+            echo file_get_contents('lib/static/404.html');
+            exit;
+        } else {
+            $error = $data['message'];
+        }
     } else {
         if(isset($data['soft_message']) && !empty($data['soft_message'])) {
             $message = $data['soft_message'];
@@ -493,13 +498,9 @@
                                 <article class="<?php echo $comment['votes'] >= 100 ? 'w3-orange' : 'gr8-theme w3-light-grey' ?> w3-card-2 w3-padding-small w3-round w3-border w3-border-grey">
                                     <header class="w3-padding-bottom">
                                         <b class="username <?php echo $comment['user']['admin'] ? 'w3-text-red' : null ?>">
-                                            <?php if (!$comment['user']['removed']) { ?>
-                                                <a href="/@<?php echo urlencode($comment['user']['name']) ?>" class="user-mention" data-userid="<?php echo $comment['user']['id'] ?>">
-                                            <?php } ?>
-                                            <?php echo $comment['user']['name'] ?>
-                                            <?php if (!$comment['user']['removed']) { ?>
-                                                </a>
-                                            <?php } ?>
+                                            <a href="/@<?php echo urlencode($comment['user']['name']) ?>" class="user-mention" data-userid="<?php echo $comment['user']['id'] ?>">
+                                                <?php echo $comment['user']['name'] ?>
+                                            </a>
                                         </b>
 
                                         <span class="badges">
@@ -562,7 +563,7 @@
                                             <?php if($comment['actions']['reply']) { ?>
                                                 <div class="tooltip">
                                                     <span class="w3-blue tooltiptext">Reply to this comment</span>
-                                                    <button <?php echo $comment['user']['removed'] ? 'disabled' : null ?> data-id="<?php echo $comment['id'] ?>" class="reply-btn fa fa-reply w3-btn w3-blue w3-hover-opacity w3-round w3-padding-small"></button>
+                                                    <button data-id="<?php echo $comment['id'] ?>" class="reply-btn fa fa-reply w3-btn w3-blue w3-hover-opacity w3-round w3-padding-small"></button>
                                                 </div>
                                             <?php } ?>
 

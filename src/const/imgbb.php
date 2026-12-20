@@ -1,6 +1,10 @@
 <?php
 require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/user.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/errors.php';
 
+/**
+ * ImgBB wrapper class
+ */
 class ImgBB {
     public string $apikey;
     public mysqli $db;
@@ -19,20 +23,22 @@ class ImgBB {
         global $current_user;
 
         if(!loggedin()) {
-            return ['success' => false, 'message' => 'Session expired or doesn\'t exist'];
+            http_response_code(401);
+            return ['success' => false, 'message' => ErrorRegistry::get('auth', 'unauthed')];
         }
 
         if($current_user->verify_token !== NULL) {
-            return ['success' => false, 'message' => 'Please verify your account to upload images'];
+            http_response_code(401);
+            return ['success' => false, 'message' => ErrorRegistry::get('auth', 'unverified')];
         }
 
         if (!file_exists($image['tmp_name'])) {
-            return ['success' => false, 'message' => 'Image does not exist'];
+            return ['success' => false, 'message' => ErrorRegistry::get('imgbb', 'not_found')];
         }
 
         $imgstr = imagecreatefromstring(file_get_contents($image["tmp_name"]));
         if (!$imgstr) {
-            return ['success' => false, 'message' => 'Image not valid'];
+            return ['success' => false, 'message' => ErrorRegistry::get('imgbb', 'invalid')];
         }
 
         $filename = $image['name'];
@@ -49,12 +55,8 @@ class ImgBB {
 
                 if($success && !$removed) {
                     $final = [
-                        'uuid' => $res_exists['id'],
-                        'message' => "Same image already found, using that one",
+                        'id' => $res_exists['id'],
                         'url' => $res_exists['image']['url'] ?? null,
-                        'filename' => $res_exists['name'] ?? null,
-                        'mime' => $res_exists['image']['mime'] ?? null,
-                        'user' => $res_exists['image']['userid'] ?? null,
                         'bbcode' => $res_exists['image']['bbcode'] ?? null,
                         'markdown' => $res_exists['image']['markdown'] ?? null,
                         'delete_url' => $res_exists['image']['remove'] ?? null,
@@ -80,7 +82,8 @@ class ImgBB {
                 if (curl_errno($ch)) {
                     $error = curl_errno($ch);
                     curl_close($ch);
-                    return ['success' => false, 'message' => 'curl failed', 'oh' => ['curl' => $error, 'res' => $response]];
+                    http_response_code(500);
+                    return ['success' => false, 'message' => 'curl failed'];
                 }
                 curl_close($ch);
 
@@ -91,22 +94,18 @@ class ImgBB {
                 if ($success) {
                     $url = $res['data']['url'] ?? $res['data']['display_url'];
                     $final = [
-                        'message' => "Image uploaded",
                         'url' => $url,
-                        'filename' => $res['data']['image']['filename'],
-                        'mime' => $res['data']['image']['mime'] ?? null,
-                        'user' => $current_user->id ?? null,
-                        'bbcode' => '[img]' . $url . '[/img]',
-                        'markdown' => '![' . htmlspecialchars($res['data']['image']['filename']) . '](' . $url . ')',
+                        'bbcode' => '[img]//wsrv.nl/?url=' . $url . '[/img]',
+                        'markdown' => '![' . htmlspecialchars($res['data']['image']['filename']) . '](//wsrv.nl/?url=' . $url . ')',
                         'delete_url' => $res['data']['delete_url'] ?? $res['data']['url_viewer'],
                     ];
 
                     $stmt = $this->db->prepare("INSERT INTO attachments (userid, url, md5, mime, delete_url, name) VALUES (?, ?, ?, ?, ?, ?)");
-                    $stmt->bind_param("isssss", $final['user'], $final['url'], $hash, $final['mime'], $final['delete_url'], $final['filename']);
+                    $stmt->bind_param("isssss", $current_user->id, $final['url'], $hash, $res['data']['image']['mime'], $final['delete_url'], $res['data']['image']['filename']);
 
                     if($stmt->execute()) {
                         $stmt->close();
-                        $final['uuid'] = $this->db->insert_id;
+                        $final['id'] = $this->db->insert_id;
                     }
                 }
             }
@@ -115,19 +114,8 @@ class ImgBB {
         if (isset($final) && $success === true) {
             return [
                 'success' => true,
-                'message' => $final['message'] ?? null,
-                'id' => $final['uuid'],
-                'name' => $final['filename'],
-                //'insert' => '[attachment]' . $uuid . '[/attachment]',
-                'insert' =>  '![' . htmlspecialchars($final['filename']) . '](/ajax/image?imgbb_image=true&id=' . $final['uuid'] . ')',
-                'image' => [
-                    'user' => User::getUser($final['user'])->username ?? null,
-                    'mime' => $final['mime'],
-                    'url' => $final['url'],
-                    'bbcode' => $final['bbcode'],
-                    'markdown' => $final['markdown'],
-                    'remove' => $final['delete_url']
-                ]
+                'id' => $final['id'],
+                'image' => $final
             ];
         } else {
             return ['success' => false, 'message' => $error ?? '[unknown error]'];
@@ -193,47 +181,37 @@ class ImgBB {
         global $current_user;
 
         if (isset($row)) {
-            $me = $current_user->id ?? null;
             $userid = $row['userid'] ?? 0;
-            $usero = User::getUser($userid);
-            $username = $usero->username ?? null;
+            $username = User::getUser($userid)->username ?? null;
             $delete_url = null;
-            $url = $row['url'] ?? null;
-            $filename = htmlspecialchars($row['name']) ?? null;
-            $markdown = '![' . $filename . '](' . $url . ')';
-            $bbcode = '[img]' . $url . '[/img]';
+            $url = !empty($row['url']) ? $row['url'] : null;
+            $url_view = !empty($row['url']) ? "//wsrv.nl/?url={$row['url']}" : null;
+            $filename = htmlspecialchars($row['name']) ?? "Image";
+            $markdown = '![' . $filename . '](' . $url_view . ')';
+            $bbcode = '[img]' . $url_view . '[/img]';
 
-            $ch = curl_init($url);
-            curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-
-            if (!curl_errno($ch)) {
-                if(loggedin()) {
-                    if(trim($me) === trim($userid)) {
-                        $delete_url = $row['delete_url'] ?? null;
-                    }
-                }
-
-                return [
-                    'success' => true,
-                    'message' => 'Image found',
-                    'id' => $row['id'] ?? null,
-                    'name' => $filename ?? null,
-                    'image' => [
-                        'user' => $username,
-                        'userid' => $userid,
-                        'mime' => $row['mime'] ?? null,
-                        'url' => $url,
-                        'bbcode' => $bbcode,
-                        'markdown' => $markdown,
-                        'remove' => $delete_url,
-                        'timestamp' => $row['timestamp'] ?? null,
-                        'removed' => (bool)$row['is_deleted'] ?? false,
-                    ]
-                ];
+            if(loggedin() && trim($current_user->id) === trim($userid)) {
+                $delete_url = $row['delete_url'] ?? null;
             }
-            curl_close($ch);
+
+            return [
+                'success' => true,
+                'message' => 'Image found',
+                'id' => $row['id'] ?? null,
+                'name' => $filename ?? null,
+                'image' => [
+                    'user' => $username,
+                    'userid' => $userid,
+                    'mime' => $row['mime'] ?? null,
+                    'url' => $url,
+                    'url_view' => $url_view,
+                    'bbcode' => $bbcode,
+                    'markdown' => $markdown,
+                    'remove' => $delete_url,
+                    'timestamp' => $row['timestamp'] ?? null,
+                    'removed' => (bool)$row['is_deleted'] ?? false,
+                ]
+            ];
         }
         return ['success' => false, 'message' => 'Image does not exist'];
     }

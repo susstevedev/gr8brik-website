@@ -62,6 +62,12 @@ input {
     -webkit-overflow-scrolling: touch;
 }
 
+.navbar-logo {
+    width: 25px;
+    height: 25px;
+    border-radius: 15px;
+}
+
 .altcha-footer, .altcha-logo {
     display: none !important;
 }

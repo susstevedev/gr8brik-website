@@ -1,5 +1,6 @@
 <?php
 require_once $_SERVER['DOCUMENT_ROOT'] . '/const/accountSettings.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/const/utils/safe_url_id.php';
 $conn = Database::get(DB_NAME);
 $id = $current_user->id ?? null;
 
@@ -124,54 +125,46 @@ if (isset($_POST['picture'])) {
     }
 
     if($okay && isset($image)) {
-        $crop_dim = 200;
-
         $orig_width = imagesx($image);
         $orig_height = imagesy($image);
 
-        $crop_x = ($orig_width - $crop_dim) / 2;
-        $crop_y = ($orig_height - $crop_dim) / 2;
+        $crop_x = ($orig_width - 400) / 2;
+        $crop_y = ($orig_height - 400) / 2;
 
-        $c_options = [
-            'x' => $crop_x,
-            'y' => $crop_y,
-            'width' => $crop_dim,
-            'height' => $crop_dim
-        ];
+        $c_options = [ 'x' => $crop_x, 'y' => $crop_y, 'width' => 400, 'height' => 400 ];
 
-        $image_cropped = imagecrop($image, $c_options);
+        $image_cropped = imagescale(imagecrop($image, $c_options), 200, 200);
         if(!$image_cropped) {
             $error = "Image could not be cropped.";
             $okay = false;
         }
 
-        $tiny_image_scale = imagescale($image_cropped, 50, 50);
-        if(!$tiny_image_scale) {
-            $error = "Smaller image could not be scaled.";
-            $okay = false;
+        if($okay) {
+            $tiny_image_scale = imagescale(imagecrop($image, $c_options), 50, 50);
+            if(!$tiny_image_scale) {
+                $error = "Smaller image could not be scaled.";
+                $okay = false;
+            }
         }
     }
 
     if ($okay && isset($image_cropped) && isset($tiny_image_scale)) {
-        $pfp_id = bin2hex(random_bytes(16));
+        $pfp_id = random_url_safe();
 
-        $db_pfp = '/acc/users/pfps/' . $pfp_id . '.webp';
-        $db_pfp_tiny = '/acc/users/pfps/small/' . $pfp_id . '.webp';
+        $upload = '/acc/users/pfps/' . $pfp_id . '.webp';
+        $upload_tiny = '/acc/users/pfps/small/' . $pfp_id . '.webp';
 
-        $upload = "../acc/users/pfps/" . $pfp_id . ".webp";
-        $upload_tiny = "../acc/users/pfps/small/" . $pfp_id . ".webp";
-
-        $image_webp = @imagewebp($image_cropped, $upload, 50);
-        $tiny_image_webp = @imagewebp($tiny_image_scale, $upload_tiny, 50);
+        $image_webp = @imagewebp($image_cropped, $_SERVER['DOCUMENT_ROOT'] . $upload, 50);
+        $tiny_image_webp = @imagewebp($tiny_image_scale, $_SERVER['DOCUMENT_ROOT'] . $upload_tiny, 50);
 
         if ($image_webp && $tiny_image_webp) {
             $conn = Database::get(DB_NAME);
 
             $stmt = $conn->prepare("UPDATE user_profiles SET picture = ?, picture_small = ? WHERE userid = ?");
-            $stmt->bind_param("sss", $db_pfp, $db_pfp_tiny, $id);
+            $stmt->bind_param("sss", $upload, $upload_tiny, $id);
             if ($stmt->execute()) {
                 http_response_code(200);
-                exit(json_encode(['success' => true, 'message' => 'Profile picture updated.', 'image' => $db_pfp]));
+                exit(json_encode(['success' => true, 'message' => 'Profile picture updated.', 'image' => $upload]));
             } else {
                 http_response_code(500);
                 exit(json_encode(['success' => false, 'error' => 'Could not update profile picture row in the database.']));

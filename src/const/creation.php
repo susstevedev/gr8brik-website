@@ -628,8 +628,9 @@ function fetch_comments(int $model_id, string $csrf, ?int $focus_parent = null):
     }
 
     $model_id = (int)$model_id;
-    $id = loggedin() ? ((int)$current_user->id ?? 0) : false;
-	$is_admin = loggedin() ? ((bool)$current_user->admin ?? false) : false;
+    $loggedin = loggedin();
+    $id = $loggedin ? ((int)$current_user->id ?? 0) : false;
+	$is_admin = $loggedin ? ((bool)$current_user->admin ?? false) : false;
 
 	$notifications = new Notifications($conn2);
     $dbu = DB_NAME;
@@ -640,7 +641,7 @@ function fetch_comments(int $model_id, string $csrf, ?int $focus_parent = null):
     $cre_stmt->execute();
     $result = $cre_stmt->get_result();
 
-    if ($result->num_rows === 0 && (loggedin() && $current_user->admin != true)) {
+    if ($result->num_rows === 0 && ($loggedin && $current_user->admin != true)) {
         http_response_code(404);
         return ["error" => ErrorRegistry::get('creation', 'not_found')];
     }
@@ -691,7 +692,7 @@ function fetch_comments(int $model_id, string $csrf, ?int $focus_parent = null):
         $fav_ids = [];
         $blocked = [];
 
-        if($id > 0) {
+        if($loggedin) {
             //comment favs
             $stmtFavs = $conn->prepare("SELECT comment_id FROM comment_votes WHERE user_id = ? AND model_id = ?");
             $stmtFavs->execute([$id, $model_id]);
@@ -713,6 +714,7 @@ function fetch_comments(int $model_id, string $csrf, ?int $focus_parent = null):
 
     $lookup = [];
 	foreach($rows as $row) {
+        $error_message = null;
 		$actions = [
 			'reply' => false,
 			'fav' => false,
@@ -721,7 +723,6 @@ function fetch_comments(int $model_id, string $csrf, ?int $focus_parent = null):
 			'report' => false,
 		];
 
-        $valid = true;
         $comment_id = $row['id'];
         $comment_votes = Numbers::format($row['votes']);
         $comment_og = htmlspecialchars($row['comment']);
@@ -742,46 +743,30 @@ function fetch_comments(int $model_id, string $csrf, ?int $focus_parent = null):
         //c_user_blablabla got annoying
 
         //update dec 1st 2026: i have recreated the initial problem
-        $c_user_data = [
-            'name' => $row['username'] ?? false,
-            'admin' => $row['user_admin'] ?? false,
-            'verified' => $row['verified_badge'] ?? false,
+        $user = [
             'is_op' => $row['is_op'] ?? 0,
             'picture' => $row['picture_small'] ?? User::gravatar($row['email']),
             'banned' => $row['user_banned'] ?? false,
-            'removed' => !$row['userid'] ? true : false,
 			'you_blocked' => $blocked[$c_user_id]['you_blocked'] ?? false,
 			'they_blocked' => $blocked[$c_user_id]['they_blocked'] ?? false,
         ];
-        
-        if($valid && $row['hidden']) {
-            if($is_admin) {
-                $c_user_data['removed'] = true;
-                $c_user_data['picture'] = null;
 
+        if(!$error_message && $row['hidden']) {
+            if($is_admin) {
                 $actions['reply'] = false;
                 $actions['fav'] = false;
             } else {
-                $message = ErrorRegistry::get('comment', 'removed');
-                $valid = false;
+                $error_message = ErrorRegistry::get('comment', 'removed');
             }
         }
 
-        if($valid && !$row['userid']) {
-            $c_user_data['removed'] = true;
-			$message = ErrorRegistry::get('comment', 'owner_not_found');
-            $valid = false;
-        }
-
-		if($valid && $c_user_data['banned']) {
+		if(!$error_message && $user['banned']) {
 			// Dude. The guy that wrote that comment is fucked up bruah
-            $message = ErrorRegistry::get('comment', 'owner_banned');
-            $valid = false;
+            $error_message = ErrorRegistry::get('comment', 'owner_banned');
         }
 
-        if($valid && $row['private_profile'] && !User::isFollowing($c_user_id) && (trim($id) !== trim($c_user_id))) {
-            $message = ErrorRegistry::get('comment', 'owner_private');
-            $valid = false;
+        if(!$error_message && $row['private_profile'] && !User::isFollowing($c_user_id) && (trim($id) !== trim($c_user_id))) {
+            $error_message = ErrorRegistry::get('comment', 'owner_private');
         }
 
         $date = time_ago(date('Y-m-d H:i:s', is_numeric($row['date']) ? $row['date'] : 0));
@@ -789,45 +774,39 @@ function fetch_comments(int $model_id, string $csrf, ?int $focus_parent = null):
             $edited_at = time_ago(date('Y-m-d H:i:s', is_numeric($row['edited_at']) ? $row['edited_at'] : 0));
         }
 
-        if($valid && loggedin()) {
-            if ($c_user_data['you_blocked'] && $c_user_data['they_blocked']) {
-                $c_user_data['removed'] = true;
-				$c_user_data['picture'] = null;
-                $message = ErrorRegistry::get('comment', 'user_blocked_blocking');
+        if(!$error_message && loggedin()) {
+            if ($user['you_blocked'] && $user['they_blocked']) {
+                $error_message = ErrorRegistry::get('comment', 'user_blocked_blocking');
 
 				$actions['reply'] = false;
 				$actions['fav'] = false;
-            } elseif ($c_user_data['you_blocked']) {
-                $message = ErrorRegistry::get('comment', 'user_blocking');
-            } elseif ($c_user_data['they_blocked']) {
-                $c_user_data['removed'] = true;
-				$c_user_data['picture'] = null;
-                $message = ErrorRegistry::get('comment', 'user_blocked');
+            } elseif ($user['you_blocked']) {
+                $error_message = ErrorRegistry::get('comment', 'user_blocking');
+            } elseif ($user['they_blocked']) {
+                $error_message = ErrorRegistry::get('comment', 'user_blocked');
 
 				$actions['reply'] = false;
 				$actions['fav'] = false;
             }
         }
 
-        if($valid) {
+        if($error_message === null) {
             $lookup[$comment_id] = [
                 'success' => true,
-                'message' => $message ?? null,
                 'id' => $comment_id,
                 'user' => [
                     'id' => $c_user_id,
-                    'removed' => $c_user_data['removed'],
-                    'admin' => $c_user_data['admin'],
-                    'verified' => $c_user_data['verified'],
-                    'private' => $row['private_profile'],
-                    'name' => $c_user_data['name'],
-                    'is_op' => $c_user_data['is_op'],
-                    'picture' => $c_user_data['picture'],
+                    'name' => $row['username'] ?? false,
+                    'picture' => $user['picture'],
+                    'admin' => $row['user_admin'] ?? false,
+                    'verified' => $row['verified_badge'] ?? false,
+                    'private' => $row['private_profile'] ?? false,
+                    'is_op' => $user['is_op'],
                 ],
                 'is_hidden' => $row['hidden'],
                 'parent' => $row['parent'],
                 'children' => [],
-                'comment_md' => !$c_user_data['they_blocked'] ? $comment_md : null,
+                'comment_md' => !$user['they_blocked'] ? $comment_md : null,
                 'comment_og' => $comment_og,
                 'date' => $date,
                 'edited_at' => $edited_at ?? null,
@@ -839,15 +818,13 @@ function fetch_comments(int $model_id, string $csrf, ?int $focus_parent = null):
         } else {
             $lookup[$comment_id] = [
                 'success' => false,
-                'message' => $message ?? null,
+                'message' => $error_message ?? null,
                 'id' => $comment_id,
                 'parent' => $row['parent'],
                 'children' => [],
                 'conversation_subbed' => $notifications->get_subscribers('comment_reply', $comment_id),
             ];
         }
-        $message = null;
-        $valid = null;
     }
 
     $tree = [];
@@ -1114,7 +1091,7 @@ function edit_comment($comment_text, $comment_id, $csrf) {
                     echo json_encode(['success' => false, 'error' => ErrorRegistry::get('comment', 'not_found')]);
                 }
             } else {
-                echo json_encode(['success' => false, 'error' => ErrorRegistry::get('comment', 'bad_id')]);
+                echo json_encode(['success' => false, 'error' => ErrorRegistry::get('comment', 'too_short')]);
             }
         } else {
             echo json_encode(['success' => false, 'error' => ErrorRegistry::get('auth', 'unauthed')]);

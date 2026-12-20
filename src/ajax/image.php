@@ -1,7 +1,7 @@
 <?php
-require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/imgbb.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/const/imgbb.php';
 
-$cooldb = new mysqli(DB_SERVER, DB_USER, DB_PASSWORD, DB_NAME);
+$cooldb = Database::get(DB_NAME);
 $ImgBBO = new ImgBB($cooldb, IMGBB_API_KEY);
 
 if(isset($_POST['upload']) && isset($_FILES['imagefile'])) {
@@ -15,35 +15,6 @@ if(isset($_POST['upload']) && isset($_FILES['imagefile'])) {
 
     $res = $ImgBBO->upload($image);
     echo json_encode($res);
-    exit;
-}
-
-if(isset($_GET['imgbb_image']) && isset($_GET['id'])) {
-    $id = (int)$_GET['id'];
-    $res = $ImgBBO->get($id);
-
-    if(isset($res['success'])) {
-        $url = $res['image']['url'] ?? null;
-        $ch = curl_init($url);
-
-        curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-        $data = curl_exec($ch);
-
-        if (!curl_errno($ch)) {
-            $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-            header("Content-Type: $contentType");
-            echo $data;
-            exit;
-        }
-
-        curl_close($ch);
-    }
-
-    http_response_code(404);
-    header("Content-Type: image/png");
-    echo @file_get_contents($_SERVER['DOCUMENT_ROOT'] . '/img/notavaliable.png');
     exit;
 }
 

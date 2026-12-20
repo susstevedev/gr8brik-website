@@ -4,7 +4,7 @@
     header('Content-Type: application/json');
 
 	require_once 'user.php';
-    require_once 'imgbb.php';
+    require_once $_SERVER['DOCUMENT_ROOT'] . '/const/imgbb.php';
 
     class CustomParts {
         public mysqli $db;

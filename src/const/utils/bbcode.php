@@ -95,7 +95,7 @@ class BBCode
         return "{$match[1]}";
       }
 
-      require_once $_SERVER['DOCUMENT_ROOT'] . '/ajax/imgbb.php';
+      require_once $_SERVER['DOCUMENT_ROOT'] . '/const/imgbb.php';
 
       $id = (int)$match[1] ?? 0;
 

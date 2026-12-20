@@ -11,7 +11,17 @@
     <meta name="theme-color" content="#f1f1f1" />
 </head>
 <body class="w3-container w3-center w3-light-grey">
+    <a href="/" class="w3-button">
+        <img class="navbar-logo" src="/img/logo/192.png" alt="Logo" title="Logo">
+        <span>Gr8Brik <span class="w3-green w3-tag w3-round">BETA</span></span>
+    </a>
+
     <h4>Not Found</h4>
     <p>The requested URL was not found on this server.</p>
+
+    <form method="get" action="/list.php">
+        <input name="q" class="w3-padding w3-hover-shadow w3-round w3-border w3-border-grey" type="text" placeholder="Search for..." />
+        <button class="w3-button w3-padding w3-hover-orange w3-light-grey w3-round w3-border w3-border-grey">Go</button>
+    </form>
 </body>
 </html>
