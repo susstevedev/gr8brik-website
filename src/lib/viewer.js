@@ -299,7 +299,7 @@ import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawCondit
             window.file_ver = model_data?.metadata?.file_version || '0.0';
             var complete = false;
 
-            function loadParts(blocks, index = 0) {
+            function loadParts(blocks, materials, index = 0) {
                 if (index === blocks.length) {
                     showViewer(JSON.parse(window.creation_data));
                     return;
@@ -311,7 +311,7 @@ import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawCondit
                     if (debug === true) {
                         console.warn("skipping invalid part " + block);
                     }
-                    loadParts(blocks, index + 1);
+                    loadParts(blocks, materials, index + 1);
                     return;
                 }
 
@@ -325,9 +325,27 @@ import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawCondit
                         }
 
                         let colorHex;
-                        if (window.file_ver >= "1.2.1.2") {
-                            colorHex = block?.materials;
-                        } else {
+
+                        if (Array.isArray(materials)) {
+                            colorHex = block.materials.map((matIdx, layerIdx) => {
+                                const mat = materials[matIdx];
+                                if (!mat) {
+                                    throw new Error(`Object ${block.ldraw} references missing material index: ${matIdx}`);
+                                }
+
+                                return {
+                                    id: layerIdx || block.id,
+                                    name: mat.name,
+                                    obj: block.id,
+                                    colorcode: mat.colorcode ?? 0,
+                                    textureID: mat.textureID ?? null,
+                                    textureObj: mat.textureObj ?? null,
+                                    opacity: mat.opacity
+                                };
+                            });
+                        } else if (Array.isArray(block.materials) && block.materials.length > 0 && typeof block.materials[0] === 'object') {
+                            colorHex = block.materials;
+                        } else if (block.color) {
                             colorHex = "#" + block.color;
                         }
 
@@ -401,8 +419,11 @@ import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawCondit
                             group.updateMatrix();
                             group.updateMatrixWorld(true);
                         } else {
-                            group.position.set(block.position.x, block.position.y, block.position.z);
-                            group.rotation.set(block.rotation.x, block.rotation.y, block.rotation.z);
+                            let matrix = new THREE.Matrix4().fromArray(block.matrixw);
+                            group.matrixAutoUpdate = true;
+                            matrix.decompose(group.position, group.quaternion, group.scale);
+                            group.updateMatrix();
+                            group.updateMatrixWorld(true);
                         }
                     } else {
                         group.position.set(block.position.x, block.position.y, block.position.z);
@@ -411,7 +432,7 @@ import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawCondit
 
                     scene.add(group);
 
-                    loadParts(blocks, index + 1);
+                    loadParts(blocks, materials, index + 1);
                 }, undefined, function (error) {
                     console.warn(`Failed to load block ${block.ldraw} ` + error);
                     console.log(block.ldraw);
@@ -429,12 +450,12 @@ import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawCondit
                         }
                     }
 
-                    loadParts(blocks, index + 1);
+                    loadParts(blocks, materials, index + 1);
                 });
             }
 
             if (!window.playerconfig.model.allow_legacy_model === true) {
-                loadParts(model_data.blocks);
+                loadParts(model_data.blocks, model_data.materials);
             } else {
                 if (model_data[0]?.intersect?.object?.metadata?.generator && model_data[0]?.intersect?.object?.metadata?.generator == "Object3D.toJSON") {
                     let message = 'Legacy Gr8brik models are not compatible with this version of the viewer';
@@ -442,7 +463,7 @@ import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawCondit
                     document.getElementById("retry").style.display = "block";
                     throw new Error(message);
                 } else {
-                    loadParts(model_data.blocks);
+                    loadParts(model_data.blocks, model_data.materials);
                 }
             }
 

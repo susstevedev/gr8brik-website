@@ -511,6 +511,7 @@ function fetch_build($model_id, $csrf, ?bool $pubId = false) {
         'is_removed' => (bool) $row2['removed'],
         'removed_by' => $row2['removed_by'],
         'removed_at' => $row2['removed_at'],
+        'is_featured' => (bool) $row2['feature'],
         'legacy' => (bool) $row2['legacy'],
         'can_edit' => $can_edit,
         'is_owner' => $is_owner,
@@ -536,6 +537,80 @@ function view_creation(int $cid) {
         $view_stmt->execute([$cid]);
         $_SESSION['viewed_creation_ids'][] = $cid;
     }
+}
+
+function feature_creation($cid) {
+    global $current_user;
+    $conn = Database::get(DB_NAME);
+
+    if (loggedin() && $current_user->admin) {
+        $stmt = $conn->prepare("SELECT id, feature FROM model WHERE id = ? AND removed = 0");
+        $stmt->bind_param("i", $cid);
+        $stmt->execute();
+        $result = $stmt->get_result();
+
+        if ($row = $result->fetch_assoc()) {
+            $feature = (bool)$row['feature'] ? true : false;
+            $btn_text = (bool)$row['feature'] ? 'Feature' : 'Unfeature';
+
+            if($feature) {
+                $query = "UPDATE model SET feature = 0 WHERE id = ?";
+            } else {
+                $query = "UPDATE model SET feature = 1 WHERE id = ?";
+            }
+
+            $stmt2 = $conn->prepare($query);
+            $stmt2->bind_param("i", $cid);
+
+            if ($stmt2->execute()) {
+                return ['success' => true, 'message' => 'Creation featured', 'text' => $btn_text];
+            } else {
+                return ['success' => false, 'message' => 'Failed to feature Creation'];
+            }
+        } else {
+            return ['success' => false, 'message' => ErrorRegistry::get('creation', 'not_found')];
+        }
+    } else {
+        return ['success' => false, 'message' => ErrorRegistry::get('auth', 'bad_auth')];
+    }
+}
+
+function remove_creation($cid, $csrf) {
+    global $current_user;
+    $conn = Database::get(DB_NAME);
+
+    if (hash_equals($_SESSION['csrf'], $csrf)) {
+        if (loggedin() && $current_user->admin) {
+            $stmt = $conn->prepare("SELECT id, removed FROM model WHERE id = ?");
+            $stmt->bind_param("i", $cid);
+            $stmt->execute();
+            $result = $stmt->get_result();
+
+            if ($row = $result->fetch_assoc()) {
+                if($row['removed']) {
+                    $query = "UPDATE model SET removed = 0 WHERE id = ?";
+                } else {
+                    $query = "UPDATE model SET removed = 1 WHERE id = ?";
+                }
+
+                $stmt2 = $conn->prepare($query);
+                $stmt2->bind_param("i", $cid);
+
+                if ($stmt2->execute()) {
+                    echo json_encode(['success' => 'Creation updated']);
+                } else {
+                    echo json_encode(['success' => false, 'error' => 'Error deleting model listing']);
+                }
+            } else {
+                echo json_encode(['success' => false, 'error' => 'Creation not found']);
+            }
+        } else {
+            echo json_encode(['success' => false, 'error' => 'An authentication error has occured']);
+        }
+    } else {
+        echo json_encode(['success' => false, 'error' => 'Oops! Your CSRF token seems to be invalid.']);
+    }
+    exit;
 }
 
 function creation_image($id) {

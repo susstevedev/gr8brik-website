@@ -14,18 +14,20 @@ if(isset($_GET['name'])) {
 }
 
 $data = UserProfile::get($_GET['id'] ?? urldecode($_GET['name']), $_SESSION['csrf'], $use_username);
+$profile_id = !empty($data['userid']) ? $data['userid'] : null;
 $userid = (loggedin() && isset($current_user)) ? $current_user->id : null;
 $user_admin = (loggedin() && isset($current_user) && $current_user->admin) ? true : false;
 
 if(isset($data) && !$data['success'] && !empty($data['message'])) {
-    $error = $data['message'];
-    $error_title = $data['title'] ?? null;
-    $error_picture = $data['picture'] ?? null;
-    $error_code = $data['code'] ?? null;
-}
-
-if(isset($data) && isset($data['userid'])) {
-    $profile_id = (int)$data['userid'];
+    if(http_response_code() === 404) {
+		echo file_get_contents('lib/static/404.html');
+		exit;
+	} else {
+        $error = $data['message'];
+        $error_title = $data['title'] ?? null;
+        $error_picture = $data['picture'] ?? null;
+        $error_code = $data['code'] ?? null;
+    }
 }
 
 $interactions = new UserInteractions();

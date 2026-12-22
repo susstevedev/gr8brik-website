@@ -160,7 +160,7 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 
 		$sql = "INSERT INTO forum_posts (userid, thread, content, created) VALUES (?, ?, ?, NOW())";
 		$stmt2 = $conn->prepare($sql);
-		$stmt2->bind_param("iiss", $id, $threadId, $comment);
+		$stmt2->bind_param("iis", $id, $threadId, $comment);
 
 		if (!$stmt2->execute()) {
 			echo json_encode(['success' => false, 'message' => 'An error has occured. Please try again later.']);
@@ -188,14 +188,19 @@ if(isset($post_row['success']) && $post_row['success'] === true) {
 		echo json_encode(['success' => true, 'id' => $reply_id ?? null]);
 		exit;
 	}
+} else {
+	if(http_response_code() === 404) {
+		echo file_get_contents('../lib/static/404.html');
+		exit;
+	}
 }
 
-	$pageTitle = $title ?? 'Community forums';
-	$pageDesc = 'Talk on the Gr8Brik community forums';
-	$pageCanonical = APP_URL . '/topic/' . ($post_id ?? null);
-	$pageScripts = ['/lib/forum.js'];
+$pageTitle = $title ?? 'Community forums';
+$pageDesc = 'Talk on the Gr8Brik community forums';
+$pageCanonical = APP_URL . '/topic/' . ($post_id ?? null);
+$pageScripts = ['/lib/forum.js'];
 
-	require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/const/includes/header.php';
 ?>
 
 <script type="text/javascript">

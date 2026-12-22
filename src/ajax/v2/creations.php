@@ -88,6 +88,13 @@ if(isset($_GET['comments'])) {
     exit(json_encode($comment_data));
 }
 
+if(isset($_POST['feature'])) {
+    header('Content-Type: application/json');
+    $model_id = isset($_POST['id']) ? (int)$_POST['id'] : null;
+    $data = feature_creation($model_id);
+    exit(json_encode($data));
+}
+
 if(isset($_POST['comment'])) {
     header('Content-Type: application/json');
 

@@ -241,14 +241,14 @@
                         <?php if ($data['voted'] === true) { ?>
                             <div class="tooltip" id="data-unlike-creation">
                                 <span class="w3-tag w3-blue tooltiptext">Unfavorite this creation</span>
-                                <button class="unlike-creation w3-btn w3-red w3-hover-opacity w3-padding-small w3-border w3-border-pink"><span class="fa fa-star"></span>
+                                <button class="unlike-creation w3-btn w3-red w3-hover-opacity w3-padding-small w3-border w3-border-pink"><span class="fa fa-star" aria-hidden="true"></span>
                                     <span class="text">Unfavorite (<?php echo $data['likes'] ?>)</span>
                                 </button>
                             </div>
                         <?php } else { ?>
                             <div class="tooltip" id="data-like-creation">
                                 <span class="w3-tag w3-blue tooltiptext">Favorite this creation to support it and the creator</span>
-                                <button class="like-creation w3-btn w3-yellow w3-hover-opacity w3-padding-small w3-border w3-border-orange"><span class="fa fa-star-o"></span>
+                                <button class="like-creation w3-btn w3-yellow w3-hover-opacity w3-padding-small w3-border w3-border-orange"><span class="fa fa-star-o" aria-hidden="true"></span>
                                     <span class="text">Favorite (<?php echo $data['likes'] ?>)</span>
                                 </button>
                             </div>
@@ -290,10 +290,20 @@
                         <?php } ?>
 
                         <?php if ($is_admin) { ?>
+                            <span class="w3-large"> | </span>
+
                             <div class="tooltip" id="data-delete-model">
                                 <span class="w3-tag w3-blue tooltiptext"><?php echo $data['is_removed'] ? 'Restore' : 'Remove'; ?> this creation as an admin</span>
                                 <button onclick='document.getElementById("delete-model").style.display="block"' name="delete" class="w3-btn w3-red w3-hover-opacity w3-padding-small w3-border w3-border-pink" />
                                 <i class="fa fa-trash" aria-hidden="true"></i> <?php echo $data['is_removed'] ? 'Restore' : 'Remove'; ?>
+                                </button>
+                            </div>
+
+                            <div class="tooltip" id="data-feature-creation">
+                                <span class="w3-tag w3-blue tooltiptext"><?= $data['is_featured'] ? 'Unfeature' : 'Feature' ?> this Creation</span>
+                                <button class="feature-creation w3-btn w3-yellow w3-hover-opacity w3-padding-small w3-border w3-border-orange">
+                                    <i class="fa fa-certificate" aria-hidden="true"></i>
+                                    <span class="text"><?= $data['is_featured'] ? 'Unfeature' : 'Feature' ?></span>
                                 </button>
                             </div>
                         <?php } else { ?>

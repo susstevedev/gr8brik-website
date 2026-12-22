@@ -392,11 +392,11 @@ class AccountManager
 
         if (empty($github_id)) {
             http_response_code(400);
-            return ['error' => "Invalid github id"];
+            return ['success' => false, 'error' => "Invalid github id"];
         }
 
         $username_rand = UsernameUtils::random_username();
-        $username = preg_replace('/[^A-Za-z0-9._-]/', '', $data['name'] ?? $username_rand);
+        $username = preg_replace('/[^A-Za-z0-9._-]/', '', $data['login'] ?? $username_rand);
 
         //SCENARIO 1 - account is linked
         $stmt = $conn->prepare("SELECT id, username, email, deactive, suspended FROM users WHERE github_id = ? LIMIT 1");
@@ -444,7 +444,7 @@ class AccountManager
 
         $token_raw = bin2hex(random_bytes(32));
 
-        $insert = self::insert_user($conn, $token_raw, $username, null, $email, $token_raw, $avatar, null, $github_id, $bio, $twitter, null);
+        $insert = self::insert_user($conn, $token_raw, $username, null, $email, $token_raw, $avatar, $avatar, null, $github_id, $bio, $twitter);
         if (isset($insert['id'])) {
             if(APP_CONFIG['APP_FEATURES']['SEND_OUTGOING_EMAILS']) {
                 self::send_verify_email($token_raw, $email, $username);
@@ -482,7 +482,7 @@ class AccountManager
         $row = $result->fetch_assoc();
 
         if ($row) {
-            return $this->login_final($conn, $row, 0); 
+            return $this->login_final($conn, $row, 1); 
         }
 
         if (empty($email) || !$data['verified_email']) {
@@ -501,7 +501,7 @@ class AccountManager
             $stmt_link = $conn->prepare("UPDATE users SET google_id = ? WHERE id = ? AND deactive IS NULL AND suspended = 0");
             $stmt_link->bind_param("si", $google_id, $row['id']);
             if ($stmt_link->execute()) {
-                return $this->login_final($conn, $row, 0);
+                return $this->login_final($conn, $row, 1);
             }
             http_response_code(500);
             return ['success' => false, 'error' => 'Failed to link google auth to your account.'];
@@ -520,7 +520,7 @@ class AccountManager
 
         $token_raw = bin2hex(random_bytes(32));
 
-        $insert = self::insert_user($conn, $token_raw, $username, null, $email, $token_raw, $avatar, $google_id, null, null, null, null);
+        $insert = self::insert_user($conn, $token_raw, $username, null, $email, $token_raw, $avatar, $avatar, $google_id, null, null, null);
         if (isset($insert['id'])) {
             if(APP_CONFIG['APP_FEATURES']['SEND_OUTGOING_EMAILS']) {
                 self::send_verify_email($token_raw, $email, $username);
@@ -529,7 +529,7 @@ class AccountManager
         }
     }
 
-    public function insert_user(mixed $conn, ?string $blog_id, ?string $username, ?string $pwd, ?string $email, ?string $verifyToken, ?string $avatar, ?string $google, ?string $github, ?string $bio, ?string $twitter, ?string $display) {
+    public function insert_user(mixed $conn, ?string $blog_id, ?string $username, ?string $pwd, ?string $email, ?string $verifyToken, ?string $avatar, ?string $avatar_small, ?string $google, ?string $github, ?string $bio, ?string $twitter) {
         try {
             $conn->begin_transaction();
 
@@ -540,9 +540,9 @@ class AccountManager
             $new_userid = $conn->insert_id;
             $stmt1->close();
 
-            $sql2 = "INSERT INTO user_profiles (userid, picture, twitter, private_profile, description) VALUES (?, ?, ?, 1, ?)";
+            $sql2 = "INSERT INTO user_profiles (userid, picture, picture_small, twitter, private_profile, description) VALUES (?, ?, ?, ?, 1, ?)";
             $stmt2 = $conn->prepare($sql2);
-            $stmt2->bind_param("isss", $new_userid, $avatar, $twitter, $bio);
+            $stmt2->bind_param("issss", $new_userid, $avatar, $avatar_small, $twitter, $bio);
             $stmt2->execute();
             $stmt2->close();
 

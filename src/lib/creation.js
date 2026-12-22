@@ -196,6 +196,31 @@
             });
         });
 
+        $(document).on("click", ".feature-creation", function (event) {
+            event.preventDefault();
+
+            let btn = $(this);
+            let btnspan = btn.find('span.text');
+
+            $.ajax({
+                url: "/ajax/v2/creations",
+                method: "POST",
+                dataType: 'json',
+                data: { feature: true, id: window.embed_model },
+                success: function (res) {
+                    if (res.success) {
+                        btnspan.text(res.text);
+                    } else if (res.message) {
+                        showError(res.message);
+                    }
+                },
+                error: function (xhr, text, err) {
+                    console.error(text, err, xhr);
+                    showError("An error occurred. Please try again later.");
+                }
+            });
+        });
+
         $(document).on("click", ".like-creation, .unlike-creation", function (event) {
             event.preventDefault();
 

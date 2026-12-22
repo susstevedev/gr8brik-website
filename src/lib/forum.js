@@ -162,17 +162,15 @@
 				btn.prop("disabled", true);
 
 				$.ajax({
-					url: "../ajax/image",
+					url: "/ajax/image",
 					dataType: 'json',
 					contentType: false,
 					processData: false,
 					data: form_data,
 					type: 'POST',
 					success: function(res) {
-						if (res && res.success && res.image && res.insert) {
-							comment_box.val(comment_box.val() + ($.trim(comment_box.val()).length === 0 ? "" : "\n") + res.insert);
-
-							alert(res.message);
+						if (res && res.success && res.image && res.image.markdown) {
+							comment_box.val(comment_box.val() + ($.trim(comment_box.val()).length === 0 ? "" : "\n") + res.image.markdown);
 						} else if (res && res.message && !res.success) {
 							alert(res.message);
 						} else {

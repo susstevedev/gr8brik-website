@@ -223,6 +223,7 @@ class AnotherForumRefactor {
                         'success' => true,
                         'id' => $id,
                         'username' => $username,
+                        'user_url' => APP_URL . '/users/' . $user_id,
                         'user_reply_count' => $this->userReplyCount($user_id),
                         'user_admin' => $row['user_admin'] ?? false,
                         'profile_picture' => $row['profile_picture'] ?? '/img/no_image.png',
@@ -230,7 +231,7 @@ class AnotherForumRefactor {
                         'is_private' => $row['private_profile'] ?? false,
                         'content' => $row['content'],
                         'content_formatted' => Formatter::render($row['content']),
-                        'can_modify' => ($current_user->admin || trim($current_user->id) === trim($user_id)),
+                        'can_modify' => ($current_user->admin || (int)$current_user->id === (int)$user_id),
                         'date' => $date,
                         'edited' => $edited
                     ];

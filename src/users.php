@@ -72,7 +72,7 @@
         }
 
         if ($page > 0) {
-            $stmt = $conn->prepare("SELECT u.id, u.username, u.admin, u.description, u.age, p.picture FROM users u LEFT JOIN user_profiles p ON u.id = p.userid {$sql} LIMIT {$limit} OFFSET {$offset}");
+            $stmt = $conn->prepare("SELECT u.id, u.username, u.admin, p.description, u.age, p.picture FROM users u LEFT JOIN user_profiles p ON u.id = p.userid {$sql} LIMIT {$limit} OFFSET {$offset}");
             $stmt->execute();
             $result = $stmt->get_result();
         }
