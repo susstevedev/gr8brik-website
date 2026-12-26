@@ -31,9 +31,6 @@ if(isset($_GET['auth']) && isset($_GET['creId'])) {
     $creId = $_GET['creId'];
     $res = $crefile->auth($creId);
 
-    $_SESSION['viewer'][$res->creId]['auth'] = $res->authToken;
-    $_SESSION['viewer'][$res->creId]['creId'] = $res->creId;
-
     echo json_encode([
         'auth' => $res->authToken,
         'creId' => $res->creId,

@@ -403,15 +403,21 @@ function fetch_build($model_id, $csrf, ?bool $pubId = false) {
         $can_edit = $row2['can_edit'];
     }
 
+    $crefile = new CreationFile();
+    $file = $crefile->auth($model_id);
+
     $pub_id = $row2['pub_id'];
     $userid = $row2['user'];
+
     $views = number_format($row2['views'] ?? 0);
     $favs = number_format($row2['likes'] ?? 0);
     $replies = number_format($row2['replies'] ?? 0);
+
     $description_markdown = Formatter::render($row2['description']);
     $name = htmlentities($row2['name'] ?? 'Untited creation');
     $thumb = APP_URL . '/img/cre/' . $row2['id'] . strstr($row2['screenshot'], '.');
     $tags = fetch_tags($model_id) ?? [];
+
 	$usero = User::getUser($userid);
     $user_exists = true;
     $counts = [];
@@ -489,14 +495,19 @@ function fetch_build($model_id, $csrf, ?bool $pubId = false) {
             'exists' => $user_exists,
             'id' => $userid ?? 0,
             'name' => $usero->username ?? '[deleted]',
+            'url' => APP_URL . '/ajax/profile?profile=true&actorId=' . $userid,
             'image' => $usero->profile->picture_small ?? '/img/no_image.png',
+            'emailverified' => is_null($usero->verify_token),
+            'google' => !is_null($usero->google_id),
+            'github' => !is_null($usero->github_id),
             'admin' => $usero->admin ?? false,
-            'verified' => $usero->profile->verified_badge ?? false,
+            'badge' => $usero->profile->verified_badge ?? false,
             'private' => $usero->profile->private_profile ?? false,
             'stats' => $counts,
         ],
         'pub_id' => $pub_id,
         'modelid' => $model_id,
+        'file' => $file,
         'description_raw' => $row2['description'],
         'description_markdown' => $description_markdown,
         'name' => $name,
@@ -1228,9 +1239,13 @@ class CreationFile {
     public function auth(int $creId) : object
     {
         $auth = bin2hex(random_bytes(32));
+
         $this->authToken = $auth;
         $this->creId = $creId;
         $this->URL = APP_URL . "/ajax/creationFile?queryFile=true&id={$creId}&auth={$auth}";
+
+        $_SESSION['viewer'][$creId]['auth'] = $auth;
+        $_SESSION['viewer'][$creId]['creId'] = $creId;
 
         return $this;
     }
@@ -1299,6 +1314,7 @@ class CreationFile {
         $raw_array['user'] = [
             'id' => $row['user_id'],
             'name' => $row['username'],
+            'url' => APP_URL . '/users/' . $row['user_id'],
             'image' => $row['user_pic'],
         ];
         return $raw_array;

@@ -233,9 +233,9 @@
         <figure class="model-screenshot">
             <iframe id="model-embed" src="/viewer.html?model=<?php echo urlencode($model_id) ?>" class="w3-border w3-border-grey w3-card-2"></iframe>
 
-            <figcaption data-testid="description" class="gr8-theme w3-light-grey w3-card-2 w3-border w3-border-grey w3-padding" style="width: 65%">
+            <figcaption itemid="<?= $pageCanonical ?>" itemscope itemtype="https://schema.org/SocialMediaPosting" data-testid="description" class="gr8-theme w3-light-grey w3-card-2 w3-border w3-border-grey w3-padding" style="width: 65%">
                 <header>
-                    <h3 class="creation-page-title" id="name"><?php echo $data['name'] ?></h3>
+                    <h3 itemprop="headline" class="creation-page-title" id="name"><?php echo $data['name'] ?></h3>
 
                     <div id="actions" class="w3-right">
                         <?php if ($data['voted'] === true) { ?>
@@ -317,16 +317,17 @@
                     </div>
 
                     <p class="creation-page-meta" id="stats">
-                        <span title="<?php echo $data['date'] ?>">Published <?php echo time_ago($data['date']) ?></span> • <span><?php echo $data['views'] ?> views</span>
+                        <span title="<?php echo $data['date'] ?>">Published <?php echo time_ago($data['date']) ?> <meta itemprop="datePublished" content="<?= $data['date'] ?>" /></span> • <span><?php echo $data['views'] ?> views</span>
                     </p>
 
                     <?php if($data['user']['exists']) { ?>
                         <p class="creation-page-meta">By 
-                            <b class="meta-author">
-                                <a id="user-link" class="<?php echo $data['user']['admin'] === true ? 'w3-text-red w3-hover-text-yellow' : ''; ?>" href="/@<?= urlencode($data['user']['name'])?>"><i class="fa fa-at" aria-hidden="true"></i><?php echo $data['user']['name'] ?></a>
+                            <b class="meta-author" itemprop="author" itemscope itemtype="https://schema.org/Person">
+                                <meta itemprop="name" content="<?php echo $data['user']['name'] ?>" />
+                                <a itemprop="url" id="user-link" class="<?php echo $data['user']['admin'] === true ? 'w3-text-red w3-hover-text-yellow' : ''; ?>" href="/@<?= urlencode($data['user']['name'])?>"><i class="fa fa-at" aria-hidden="true"></i><?php echo $data['user']['name'] ?></a>
                                 <span class="badges">
                                     <?php echo $data['user']['admin'] ? "<i class='fa fa-shield' title='This user is a moderator' aria-hidden='true'></i>" : null ?>
-                                    <?php echo $data['user']['verified'] ? "<i class='fa fa-check-circle' title='This user has been verified as offical & trusted' aria-hidden='true'></i>" : null ?>
+                                    <?php echo $data['user']['badge'] ? "<i class='fa fa-check-circle' title='This user has been verified as offical & trusted' aria-hidden='true'></i>" : null ?>
                                     <?php echo $data['user']['private'] ? "<i class='fa fa-lock' title='This profile has been privated. You can only view public contibutions if they follow you, or you follow them.' aria-hidden='true'></i>" : null ?>
                                 </span>
                             </b>
@@ -337,7 +338,7 @@
                 </header><hr />
 
                 <?php if (!empty($data['description_markdown'])) { ?>
-                    <div id="description">
+                    <div itemprop="articleBody" id="description" title="<?= $data['description_raw'] ?>">
                         <?php echo $data['description_markdown'] ?>
                     </div>
                     <hr />
@@ -347,7 +348,7 @@
                     <div id="tags" class="w3-medium">
                         <h4>Tags (<?= $data['tags_count'] ?>)</h4>
                         <?php foreach ($data['tags'] as $t) : ?>
-                            <a href="/tags/<?= urlencode($t['id']) ?>" class="w3-button w3-padding-small w3-hover-orange w3-light-grey w3-round w3-border w3-border-grey">
+                            <a itemprop="keywords" href="/tags/<?= urlencode($t['id']) ?>" class="w3-button w3-padding-small w3-hover-orange w3-light-grey w3-round w3-border w3-border-grey">
                                 <?php echo htmlspecialchars($t['name']) ?>
                             </a>
                         <?php endforeach; ?>

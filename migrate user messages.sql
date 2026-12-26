@@ -19,3 +19,16 @@ INSERT INTO user_profiles (userid, picture, banner, twitter, bsky, description)
 SELECT id, picture, banner, twitter, bsky, description
 FROM users
 WHERE deactive IS NULL;
+
+-- Forum thread migration
+-- Last active is pretty much broken and I do not want to convert the unix timestamps to a datetime :p
+INSERT INTO forum_threads (id, userid, title, created, views, last_active, page, posted_by)
+SELECT id, userid, title, timestamp, views, last_active_time, last_page, last_posted
+FROM messages
+WHERE parent = 0;
+
+-- Forum post migration
+INSERT INTO forum_posts (id, thread, userid, content, created, edited)
+SELECT id, parent, userid, content, timestamp, edited
+FROM messages
+WHERE parent != 0;
